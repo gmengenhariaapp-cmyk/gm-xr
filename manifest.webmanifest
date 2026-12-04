@@ -1,0 +1,20 @@
+{
+  "name": "GM XR - Revisão de projetos em VR",
+  "short_name": "GM XR",
+  "description": "Visualizador de modelos do Revit (IFC, FBX, GLB, OBJ) em realidade virtual para Meta Quest.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#12233f",
+  "theme_color": "#12233f",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
