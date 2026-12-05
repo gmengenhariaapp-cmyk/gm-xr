@@ -10,8 +10,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     env:
-      BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-      BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'temporaria' }}
+      BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'temporaria' }}
       CI: 'true'
     steps:
       - uses: actions/checkout@v4
@@ -44,9 +44,16 @@ jobs:
           sleep 2 && curl -sI http://localhost:8000/icon-512.png | head -1
 
       - name: Recuperar a chave de assinatura
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
-          test -n "${{ secrets.KEYSTORE_B64 }}" || { echo "Falta o segredo KEYSTORE_B64"; exit 1; }
-          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > quest/gmxr-quest.keystore
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > quest/gmxr-quest.keystore
+            echo "Usando a chave oficial do GM XR"
+          else
+            echo "::warning::Segredo KEYSTORE_B64 ausente: gerando APK de TESTE com chave temporaria (nao enviar a loja)"
+            keytool -genkeypair -keystore quest/gmxr-quest.keystore -storetype PKCS12 -alias gmxr -keyalg RSA -keysize 2048 -validity 365 -storepass temporaria -keypass temporaria -dname "CN=Teste"
+          fi
 
       - name: Gerar projeto Android
         working-directory: quest
