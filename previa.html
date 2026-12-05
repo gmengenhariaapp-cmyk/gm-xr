@@ -802,7 +802,7 @@ function dockOnTable(on){if(on===dockTable.userData.on)return;dockTable.userData
   const P=[[dockGM,0.007,0.008,d0+DH*GMW/2],[dock,0.012,undefined,d0+DH*GMW+HG+dBar/2],[dockClk,0.006,0.008,-d0-DH*CKW/2]];
   for(const [s,depth,rad,x] of P){if(!s.orig)s.orig={R:s.R,tilt:s.tilt,y:s.y,ang:s.ang};Object.assign(s,on?{R:-1e-4,tilt:Math.PI/2,y:0,ang:x}:s.orig);s.depth=depth;s.rad=rad;buildSurf(s,!on);(on?dockTable:UI.group).add(s.mesh);}
   if(!tip.orig)tip.orig={R:tip.R,tilt:tip.tilt,y:tip.y,ang:0};Object.assign(tip,on?{R:-(DH/2+0.035),tilt:Math.PI/2,y:0,ang:0}:tip.orig);tip.depth=0;buildSurf(tip,false);(on?dockTable:UI.group).add(tip.mesh);tip.mesh.visible=false;
-  if(on)uiScene.add(dockTable);else uiScene.remove(dockTable);dockVis(on||UI.group.visible);}
+  if(on)scene.add(dockTable);else scene.remove(dockTable);dockVis(on||UI.group.visible);}
 
 // ---------- janela curva com todas as seções
 function libCards(){const cards=[];
@@ -1160,7 +1160,7 @@ renderer.setAnimationLoop(()=>{
   else if(S.mode==='walk')walk(dt);
   else controls.update();
   renderer.render(scene,camera);
-  if(UI.group.visible||dockTable.userData.on){const cp=renderer.clippingPlanes;renderer.clippingPlanes=[];renderer.autoClear=false;renderer.clearDepth();renderer.render(uiScene,camera);renderer.autoClear=true;renderer.clippingPlanes=cp;}
+  if(UI.group.visible){const cp=renderer.clippingPlanes;renderer.clippingPlanes=[];renderer.autoClear=false;renderer.clearDepth();renderer.render(uiScene,camera);renderer.autoClear=true;renderer.clippingPlanes=cp;}
 });
 
 // ---------- modelo de exemplo
