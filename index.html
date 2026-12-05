@@ -682,9 +682,9 @@ const bodyMat=new THREE.MeshStandardMaterial({color:'#1d2024',roughness:0.55,met
 function uiSurface(name,cw,ch,w,h,R,tilt,y,draw,depth=0.03,ang=0){const c=document.createElement('canvas');c.width=cw;c.height=ch;const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
   const segs=R<0?2:Math.max(8,Math.ceil(w/R*40));const g=new THREE.Group();g.position.y=y;if(R<0)g.position.x=ang;else g.rotation.y=-ang;
   const face=new THREE.Mesh(bend(new THREE.PlaneGeometry(w,h,segs,4),R,tilt),new THREE.MeshBasicMaterial({map:tex,transparent:true,toneMapped:false,fog:false,side:THREE.DoubleSide}));face.renderOrder=10;
-  const ins=Math.min(0.03,h*0.18),bg=new THREE.BoxGeometry(w-ins,h-ins,depth,segs,2,1);bg.translate(0,0,-depth/2-0.002);
+  const ins=Math.min(0.03,h*0.18),bg=new THREE.BoxGeometry(w-ins,h-ins,Math.max(depth,0.001),segs,2,1);bg.translate(0,0,-depth/2-0.002);
   const body=new THREE.Mesh(bend(bg,R,tilt),[edgeMat,edgeMat,edgeMat,bodyMat,bodyMat,bodyMat]);
-  g.add(body,face);const s={name,c,x:c.getContext('2d'),tex,mesh:g,face,regions:[],draw,cw,ch,w,h,R,tilt,y,ang};face.userData.surf=s;UI.group.add(g);UI.items.push(face);return s;}
+  if(depth>0)g.add(body);g.add(face);const s={name,c,x:c.getContext('2d'),tex,mesh:g,face,regions:[],draw,cw,ch,w,h,R,tilt,y,ang};face.userData.surf=s;UI.group.add(g);UI.items.push(face);return s;}
 function redraw(s){s.regions=[];s.x.clearRect(0,0,s.cw,s.ch);s.draw(s,s.x);s.tex.needsUpdate=true;}
 function rr(x,X,Y,W,H,r,fill,stroke,lw){x.beginPath();if(x.roundRect)x.roundRect(X,Y,W,H,r);else x.rect(X,Y,W,H);if(fill){x.fillStyle=fill;x.fill();}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw||3;x.stroke();}}
 function txt(x,t,X,Y,font,color,align='left',maxW){x.font=font;x.fillStyle=color;x.textAlign=align;x.textBaseline='middle';let s=String(t);if(maxW&&x.measureText(s).width>maxW){while(s.length>1&&x.measureText(s+'…').width>maxW)s=s.slice(0,-1);s+='…';}x.fillText(s,X,Y);x.textAlign='left';}
@@ -830,11 +830,11 @@ const panel=uiSurface('panel',2400,1248,2.5,1.3,2.2,0.06,0.12,(s,x)=>{
 });
 function uiRefresh(){try{if(panel.mesh.visible)redraw(panel);if(dock.mesh.visible)redraw(dock);}catch(_){}}
 function openView(v){if(!UI.lobby&&panel.mesh.visible&&UI.view===v){panel.mesh.visible=false;return;}if(!UI.group.visible)showMenu(true,false);UI.view=v;UI.page=0;issueDel=null;panel.mesh.visible=true;redraw(panel);}
-const tipC=document.createElement('canvas');tipC.width=640;tipC.height=96;const tipTex=new THREE.CanvasTexture(tipC);tipTex.colorSpace=THREE.SRGBColorSpace;
-const tipMesh=new THREE.Mesh(new THREE.PlaneGeometry(0.26,0.039),new THREE.MeshBasicMaterial({map:tipTex,transparent:true,toneMapped:false,fog:false,depthTest:false}));tipMesh.renderOrder=20;tipMesh.visible=false;UI.group.add(tipMesh);
-function showTip(s,r){if(!r||!r.tip||!DK.includes(s)){tipMesh.visible=false;return;}const x=tipC.getContext('2d');x.clearRect(0,0,640,96);x.font='600 40px Inter,sans-serif';const w=Math.min(620,x.measureText(r.tip).width+48);rr(x,(640-w)/2,8,w,80,16,'#f4f6f8');txt(x,r.tip,320,50,'600 40px Inter,sans-serif','#1d2228','center');tipTex.needsUpdate=true;
-  if(s.R<0){const u=(r.x+r.w/2)/s.cw,v=s.h/2+0.025,st=Math.sin(s.tilt),ct=Math.cos(s.tilt);tipMesh.position.set(s.ang+(u-0.5)*s.w,s.y+v*ct+0.01,s.R-v*st);tipMesh.rotation.set(-0.5,0,0,'YXZ');tipMesh.visible=true;return;}
-  const u=(r.x+r.w/2)/s.cw,a=(u-0.5)*s.w/s.R+s.ang,v=s.h/2+0.03,wd=-0.01,rad=s.R+v*Math.sin(s.tilt)+wd*Math.cos(s.tilt);tipMesh.position.set(rad*Math.sin(a),s.y+v*Math.cos(s.tilt)-wd*Math.sin(s.tilt),-rad*Math.cos(a));tipMesh.rotation.set(-s.tilt,-a,0,'YXZ');tipMesh.visible=true;}
+// nome do botão: uma peça da própria barra (mesmo tipo de superfície), logo acima do botão apontado
+const TIPV=DH/2+0.03,tip=uiSurface('tip',640,96,0.26,0.039,DR+TIPV*Math.sin(DT),0.45,DY+TIPV*Math.cos(DT),(s,x)=>{if(!s.text)return;x.font='600 40px Inter,sans-serif';const w=Math.min(620,x.measureText(s.text).width+48);rr(x,(640-w)/2,8,w,80,16,'#f4f6f8');txt(x,s.text,320,50,'600 40px Inter,sans-serif','#1d2228','center');},0);
+UI.items.splice(UI.items.indexOf(tip.face),1);tip.mesh.visible=false;
+function showTip(s,r){if(!r||!r.tip||!DK.includes(s)){tip.mesh.visible=false;return;}if(tip.text!==r.tip){tip.text=r.tip;redraw(tip);}
+  tip.mesh.rotation.y=-((r.x+r.w/2)/s.cw-0.5)*s.w/s.R-s.ang;tip.mesh.visible=true;}
 function surfRegion(h){const s=h.object.userData.surf;if(!s||!h.uv)return{s,r:null};const px=h.uv.x*s.cw,py=(1-h.uv.y)*s.ch;return{s,r:s.regions.find(r=>px>=r.x&&px<=r.x+r.w&&py>=r.y&&py<=r.y+r.h)||null};}
 function uiHit(o,d){UI.ray.set(o,d);UI.ray.far=10;const hs=UI.ray.intersectObjects(UI.items.filter(m=>m.visible&&visibleDeep(m)),false);if(!hs.length)return null;const u=surfRegion(hs[0]);u.dist=hs[0].distance;
   if(!u.r){const px=hs[0].uv.x*u.s.cw,py=(1-hs[0].uv.y)*u.s.ch,a=u.s.x.getImageData(Math.max(0,Math.min(u.s.cw-1,px|0)),Math.max(0,Math.min(u.s.ch-1,py|0)),1,1).data[3];if(a<20)return null;}return u;}
@@ -856,7 +856,7 @@ const _q=new THREE.Quaternion(),_e=new THREE.Euler(),_p=new THREE.Vector3(),_b=n
 function placeUI(){camera.getWorldPosition(_p);_e.setFromQuaternion(camera.getWorldQuaternion(_q),'YXZ');UI.group.position.copy(_p);UI.group.rotation.set(0,_e.y,0);lobbySky.position.set(_p.x,0,_p.z);}
 function followScreen(fixed){camera.getWorldPosition(_p);if(fixed)_q.setFromEuler(_e.set(0,0,0,'YXZ'));else camera.getWorldQuaternion(_q);const hh=Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect)*0.9;
   const ae=dTot/2/DR+0.03,b=Math.max(0,DR*Math.sin(ae)/Math.tan(hh)-DR*Math.cos(ae),1.3/Math.tan(hh)-1.85);_b.set(0,0.06,-b).applyQuaternion(_q);UI.group.position.copy(_p).add(_b);UI.group.quaternion.copy(_q);lobbySky.position.set(_p.x,0,_p.z);}
-function showMenu(on,withPanel){UI.group.visible=on;dockVis(on);panel.mesh.visible=!!(on&&withPanel);tipMesh.visible=false;UI.hover=null;
+function showMenu(on,withPanel){UI.group.visible=on;dockVis(on);panel.mesh.visible=!!(on&&withPanel);tip.mesh.visible=false;UI.hover=null;
   if(on){if(S.inXR)placeUI();redrawDock();if(withPanel)redraw(panel);}}
 function openSample(){if(S.key!=='exemplo')mount(buildSample(),'exemplo','Casa exemplo');setLobby(false);}
 function setLobby(on){UI.lobby=on;lobbyFloor.visible=lobbySky.visible=on;ground.visible=!on&&$('groundOn').checked;modelRoot.visible=!on;fx.visible=!on;sky.visible=!on&&$('skyOn').checked;
