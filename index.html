@@ -886,8 +886,8 @@ const ASSETS={},assetMgr=new THREE.LoadingManager();
 assetMgr.setURLModifier(u=>u.replace(/\/Models\/gltf\/(\w+)\/([^/]+)\/textures\//,'/Models/jpg/$1/$2/'));
 const gltfL=new GLTFLoader(assetMgr);
 function loadAsset(u){return ASSETS[u]||(ASSETS[u]=new Promise((ok,no)=>gltfL.load(u,g=>{g.scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;}});ok(g.scene);},undefined,no)));}
-function placeAsset(G,u,x,z,ry,w){loadAsset(u).then(src=>{const o=src.clone(true);const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());const k=w?w/Math.max(sz.x,0.01):1;o.scale.setScalar(k);
-  const bb2=new THREE.Box3().setFromObject(o),c=bb2.getCenter(new THREE.Vector3());const p=new THREE.Group();o.position.set(-c.x,-bb2.min.y,-c.z);p.add(o);p.position.set(x,0,z);p.rotation.y=ry;G.add(p);
+function placeAsset(G,u,x,z,ry,w,op={}){loadAsset(u).then(src=>{const o=src.clone(true);const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());const k=op.h?op.h/Math.max(sz.y,0.01):w?w/Math.max(sz.x,0.01):1;o.scale.setScalar(k);
+  const bb2=new THREE.Box3().setFromObject(o),c=bb2.getCenter(new THREE.Vector3());const p=new THREE.Group();o.position.set(-c.x,-bb2.min.y,-c.z);p.add(o);p.position.set(x,op.y||0,z);p.rotation.y=ry;G.add(p);
   if(MQ.on){renderer.shadowMap.needsUpdate=true;dirty();}}).catch(e=>console.warn('modelo',u,e));}
 function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
   const M=(o)=>new THREE.MeshStandardMaterial(o);
@@ -902,10 +902,6 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
       for(let i=0;i<20;i++){const g=x.createRadialGradient(R()*w,R()*h,0,R()*w,R()*h,60+R()*120);g.addColorStop(0,'rgba(90,88,94,0.16)');g.addColorStop(1,'rgba(90,88,94,0)');x.fillStyle=g;x.fillRect(0,0,w,h);}},[1,3]);
   const rugT=cvTex(512,512,(x,w,h)=>{x.fillStyle='#cfccc6';x.fillRect(0,0,w,h);for(let i=0;i<16000;i++){x.fillStyle=`rgba(${R()<0.5?150:245},${R()<0.5?146:242},${R()<0.5?140:236},${0.18+R()*0.25})`;x.fillRect(R()*w,R()*h,2,2);}},[4,3]);
   const fabricT=(c)=>cvTex(256,256,(x,w,h)=>{x.fillStyle=c;x.fillRect(0,0,w,h);for(let i=0;i<5000;i++){x.fillStyle=`rgba(${R()<0.5?0:255},${R()<0.5?0:255},${R()<0.5?0:255},${0.03+R()*0.05})`;x.fillRect(R()*w,R()*h,1+R()*2,1);}},[3,3]);
-  const leafT=cvTex(256,512,(x,w,h)=>{x.clearRect(0,0,w,h);const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0,'#2f5a2c');g.addColorStop(0.5,'#4f8a43');g.addColorStop(1,'#2f5a2c');x.fillStyle=g;
-      x.beginPath();x.moveTo(w/2,4);x.bezierCurveTo(w*1.05,h*0.25,w*0.95,h*0.7,w/2,h-4);x.bezierCurveTo(w*0.05,h*0.7,-w*0.05,h*0.25,w/2,4);x.fill();
-      x.strokeStyle='rgba(210,230,170,0.6)';x.lineWidth=4;x.beginPath();x.moveTo(w/2,8);x.lineTo(w/2,h-8);x.stroke();x.lineWidth=1.5;x.strokeStyle='rgba(30,60,28,0.6)';
-      for(let i=1;i<14;i++){const y=i*h/14;x.beginPath();x.moveTo(w/2,y);x.lineTo(w*0.08,y-h*0.06);x.moveTo(w/2,y);x.lineTo(w*0.92,y-h*0.06);x.stroke();}});
   const marble=cvTex(1024,1024,(x,w,h)=>{x.fillStyle='#f4f3f0';x.fillRect(0,0,w,h);x.lineCap='round';
       for(let i=0;i<28;i++){let px=R()*w,py=R()*h;const ang=R()*Math.PI;x.strokeStyle=`rgba(${95+R()*40|0},${97+R()*40|0},${104+R()*40|0},${0.3+R()*0.45})`;x.lineWidth=0.8+R()*(i<6?4.5:2);x.beginPath();x.moveTo(px,py);
         for(let k=0;k<14;k++){px+=Math.cos(ang+(R()-0.5)*1.4)*45;py+=Math.sin(ang+(R()-0.5)*1.4)*45;x.lineTo(px,py);}x.stroke();}x.filter='blur(1.2px)';x.drawImage(x.canvas,0,0);x.filter='none';});
@@ -939,22 +935,31 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
   const PH=n=>`https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/${n}/${n}_1k.gltf`,KH=n=>`https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@main/Models/${n}/glTF-Binary/${n}.glb`;
   [[KH('GlamVelvetSofa'),0,-1.25,0,2.3],[PH('Ottoman_01'),-1.75,-1.05,0.2,0.85],[PH('modern_arm_chair_01'),1.7,0.05,-1.35,0.8],[PH('mid_century_lounge_chair'),-1.75,0.45,1.2,0.85],
    [KH('GlamVelvetSofa'),-0.3,-6.2,0,2.3],[KH('SheenChair'),1.7,-5.0,-1.2,0.8],[KH('SheenChair'),-2.2,-5.0,1.2,0.8],[PH('side_table_01'),1.15,-1.6,0,0.5],
-   [PH('potted_plant_02'),-0.9,-7.6,0,0.9],[PH('potted_plant_04'),2.4,-2.9,0,0.8],[PH('potted_plant_01'),-2.2,-2.4,0,0.9],[PH('steel_frame_shelves_02'),-1.6,-9.55,0,1.6],[PH('steel_frame_shelves_02'),0.3,-9.55,0,1.6],[PH('steel_frame_shelves_02'),2.2,-9.55,0,1.6]
-  ].forEach(([u,x,z,ry,w])=>placeAsset(G,u,x,z,ry,w));
+   [PH('potted_plant_02'),-0.9,-7.6,0,0,{h:1.0}],[PH('potted_plant_04'),2.4,-2.9,0,0,{h:0.55}],[PH('potted_plant_01'),-2.2,-2.4,0,0,{h:1.5}],
+   // plantas grandes em vaso (substituem as palmeiras desenhadas)
+   [PH('potted_plant_01'),-2.9,1.2,0.6,0,{h:1.75}],[PH('potted_plant_01'),3.2,1.6,2.1,0,{h:1.8}],[PH('potted_plant_01'),-2.8,-7.2,1.3,0,{h:1.65}],[PH('potted_plant_01'),2.9,-8.2,-0.7,0,{h:1.7}],[PH('potted_plant_02'),-5.5,-2,0.4,0,{h:1.1}],
+   // estantes metálicas em escala real (1,10 m x 2,14 m)
+   [PH('steel_frame_shelves_01'),-1.6,-9.55,0,1.1],[PH('steel_frame_shelves_01'),0.3,-9.55,0,1.1],[PH('steel_frame_shelves_01'),2.2,-9.55,0,1.1]
+  ].forEach(([u,x,z,ry,w,op])=>placeAsset(G,u,x,z,ry,w,op));
+  // ---------- enfeites nas prateleiras (tampos a 0,13 / 0,64 / 1,15 / 1,65 m), Poly Haven CC0
+  {const L=[0.135,0.641,1.147,1.653],zs=-9.55;
+   [[-1.6,3,-0.27,'ceramic_vase_01',{h:0.3}],[-1.6,3,0.2,'book_encyclopedia_set_01',{w:0.42}],
+    [-1.6,2,-0.25,'standing_picture_frame_01',{h:0.25},0.15],[-1.6,2,0.25,'potted_plant_04',{h:0.3}],
+    [-1.6,1,-0.22,'wooden_bowl_01',{w:0.32}],[-1.6,1,0.27,'brass_vase_01',{h:0.36}],
+    [-1.6,0,0,'planter_pot_clay',{h:0.24}],
+    [0.3,3,-0.27,'marble_bust_01',{h:0.34},0.3],[0.3,3,0.25,'ceramic_vase_03',{h:0.36}],
+    [0.3,2,-0.05,'book_encyclopedia_set_01',{w:0.45}],[0.3,2,0.36,'lambis_shell',{w:0.15},0.5],
+    [0.3,1,-0.25,'concrete_cat_statue',{h:0.24},0.4],[0.3,1,0.25,'ceramic_vase_02',{h:0.26}],
+    [0.3,0,0,'ceramic_pot',{w:0.5}],
+    [2.2,3,-0.25,'antique_ceramic_vase_01',{h:0.34}],[2.2,3,0.25,'standing_picture_frame_02',{h:0.26},-0.15],
+    [2.2,2,-0.22,'horse_statue_01',{h:0.25},0.6],[2.2,2,0.27,'ceramic_vase_04',{h:0.28}],
+    [2.2,1,-0.15,'book_encyclopedia_set_01',{w:0.42}],[2.2,1,0.33,'potted_plant_04',{h:0.26}],
+    [2.2,0,0,'brass_pot_01',{h:0.28}]
+   ].forEach(([sx,lv,dx,n,op,ry=0])=>placeAsset(G,PH(n),sx+dx,zs+0.02,ry,op.w||0,{h:op.h,y:L[lv]}));}
   // ---------- luminária de arco
   {const curve=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,0.05,0),new THREE.Vector3(0,2.6,0),new THREE.Vector3(-1.3,2.05,0));add(new THREE.TubeGeometry(curve,40,0.012,8),M({color:'#f2f2f0',roughness:0.3,metalness:0.4}),3.0,0,-1.6,0.4);
     add(new THREE.CylinderGeometry(0.18,0.2,0.03,32),M({color:'#f2f2f0'}),3.0,0.015,-1.6);
     const shade=add(new THREE.CylinderGeometry(0.16,0.26,0.26,32,1,true),new THREE.MeshStandardMaterial({color:'#fbfaf6',emissive:'#fff1d6',emissiveIntensity:0.6,side:THREE.DoubleSide}),3.0-1.3*Math.cos(0.4),1.92,-1.6+1.3*Math.sin(0.4),0,false);}
-  // ---------- vasos de terracota com palmeiras e plantas tropicais
-  const terra=M({color:'#c47c56',roughness:0.85});
-  const urn=new THREE.LatheGeometry([[0,0],[0.32,0],[0.36,0.08],[0.4,0.3],[0.5,0.62],[0.6,0.8],[0.66,0.86],[0.6,0.9],[0,0.9]].map(p=>new THREE.Vector2(p[0],p[1])),40);
-  const leafM=new THREE.MeshStandardMaterial({map:leafT,alphaTest:0.4,side:THREE.DoubleSide,roughness:0.7}),trunkM=M({color:'#6b5a45',roughness:0.95});
-  const plant=(px,pz,s,tall)=>{add(urn,terra,px,0,pz).scale.setScalar(s);add(new THREE.TorusGeometry(0.47*s,0.025*s,8,40),terra,px,0.56*s,pz).rotation.x=Math.PI/2;
-    const n=tall?3:1;for(let t=0;t<n;t++){const th=(tall?1.6+R()*0.9:0.4)*s,tx=px+(R()-0.5)*0.35*s,tz=pz+(R()-0.5)*0.35*s;add(new THREE.CylinderGeometry(0.05*s,0.07*s,th,10),trunkM,tx,0.85*s+th/2,tz);
-      for(let f=0;f<9;f++){const a=f/9*Math.PI*2+R(),len=(0.8+R()*0.5)*s,lf=new THREE.Mesh(new THREE.PlaneGeometry(len*0.42,len),leafM);lf.castShadow=true;
-        lf.position.set(tx+Math.cos(a)*len*0.42,0.85*s+th+0.05+R()*0.15,tz+Math.sin(a)*len*0.42);lf.rotation.set(0,0,0);lf.lookAt(tx+Math.cos(a)*len*2,0.85*s+th-len*0.55,tz+Math.sin(a)*len*2);lf.rotateX(Math.PI/2);G.add(lf);}}
-    for(let f=0;f<10;f++){const a=R()*Math.PI*2,lf=new THREE.Mesh(new THREE.PlaneGeometry(0.22*s,0.5*s),leafM);lf.position.set(px+Math.cos(a)*0.3*s,0.95*s,pz+Math.sin(a)*0.3*s);lf.lookAt(px+Math.cos(a)*2,0.6*s,pz+Math.sin(a)*2);lf.rotateX(Math.PI/2);G.add(lf);}};
-  plant(-2.9,1.2,1.25,true);plant(3.2,1.6,1.25,true);plant(-2.8,-7.2,1.1,true);plant(2.9,-8.2,1,true);plant(-5.5,-2,1,false);
   G.traverse(o=>{if(o.isMesh)o.matrixAutoUpdate=true;});return G;}
 // ---------- maquete: o projeto em miniatura sobre um pedestal na sua frente, com escolha do nível (corte acima do piso escolhido)
 const MQ={on:false,lv:null,levels:[],rot:0,k:1,base:new THREE.Vector3(),plane:new THREE.Plane(new THREE.Vector3(0,-1,0),0),ped:null,saveCtl:null};
