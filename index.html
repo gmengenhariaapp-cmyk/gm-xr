@@ -44,7 +44,7 @@ button{cursor:pointer}
   <div class="sp"></div>
   <label class="btn" for="file">Abrir modelo</label>
   <input id="file" type="file" accept=".ifc,.glb,.gltf,.fbx,.obj,.rvt,.rfa,.rte,.rft" hidden>
-  <button class="btn pri" id="vrBtn" disabled>Entrar no VR</button>
+  <button class="btn pri" id="vrBtn" hidden disabled>Entrar no VR</button>
 </header>
 
 <style>
@@ -60,6 +60,8 @@ button{cursor:pointer}
 .status.on{display:block}.status.err{background:#d4493a;color:#fff}
 .drop{position:absolute;inset:10px;border:3px dashed var(--or);border-radius:16px;background:#12233fb0;color:#fff;display:none;place-items:center;font:600 20px 'Inter Tight';z-index:5}
 .drop.on{display:grid}
+.vrhint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;background:#12233fe8;color:#fff;padding:18px 26px;border-radius:14px;font:600 20px 'Inter Tight',sans-serif;text-align:center;pointer-events:none}
+.vrhint[hidden]{display:none}
 .load{position:absolute;inset:0;display:grid;place-items:center;z-index:4;background:#cfd9e3;color:#142033;text-align:center;padding:20px}
 .load.off{display:none}
 .bar{width:220px;height:6px;border-radius:3px;background:#12233f30;margin:12px auto 0;overflow:hidden}.bar i{display:block;height:100%;width:30%;background:var(--or);animation:ld 1.2s infinite ease-in-out}
@@ -77,6 +79,7 @@ button{cursor:pointer}
   </div>
   <div class="status" id="status"></div>
   <div class="hint"><span id="hint">Arraste para girar · roda do mouse para aproximar · clique duplo define o centro</span></div>
+  <div class="vrhint" id="vrHint" hidden>Toque em qualquer lugar para entrar na realidade virtual</div>
   <div class="drop" id="drop">Solte o arquivo IFC, GLB, FBX ou OBJ</div>
   <div class="load" id="load"><div><b>Carregando o motor 3D…</b><div class="bar"><i></i></div><p id="loadMsg" style="font-size:13px;margin-top:10px"></p></div></div>
 </section>
@@ -149,7 +152,7 @@ table.props{width:100%;border-collapse:collapse;font-size:13px}table.props td{bo
       <li>Gatilho direito: ação do modo atual</li>
       <li>Grip direito: troca o modo (Teleporte, Medir, Apontar, Info)</li>
       <li>A: mostra/oculta forros e coberturas · B: avança a hora do sol</li>
-      <li>X: limpa medições · Y: volta ao início</li>
+      <li>X: limpa medições · Y: volta ao início · Grip esquerdo: abre o próximo modelo do projeto</li>
     </ol>
   </div>
 
@@ -365,6 +368,7 @@ function mount(content,file,name){
   renderModelInfo();renderCats();renderIssues();renderMeasures();
   setMode('orbit');goHome();
   status('Modelo carregado: '+S.cats.size+' categorias.');
+  if(S.inXR){rig.position.set(S.spawn.x,floorAt(S.spawn.x,S.spawn.z),S.spawn.z);rig.rotation.set(0,S.spawnYaw,0);hud('Modelo: '+name);}
 }
 function applyScale(first){
   const c=S.content;if(!c)return;
@@ -541,27 +545,25 @@ $('mClear').addEventListener('click',clearMeasures);
 
 // ---------- VR
 const vrBtn=$('vrBtn');
-if(navigator.xr&&navigator.xr.isSessionSupported){navigator.xr.isSessionSupported('immersive-vr').then(ok=>{vrBtn.disabled=!ok;if(!ok)vrBtn.title='Abra este app no navegador do Meta Quest';}).catch(()=>{vrBtn.title='VR indisponível aqui';});}
-else vrBtn.title='Abra este app no navegador do Meta Quest (endereço https)';
-let xrSession=null,xrBusy=false;
-vrBtn.addEventListener('click',async()=>{
-  if(xrBusy)return;
-  if(xrSession){try{await xrSession.end();}catch(e){}xrSession=null;vrBtn.textContent='Entrar no VR';return;}
-  xrBusy=true;vrBtn.textContent='Abrindo VR…';
+let xrSession=null,xrBusy=false,xrOK=false;
+async function enterVR(){
+  if(xrBusy||xrSession)return false;
+  xrBusy=true;
   try{
     if(!renderer.xr.isPresenting){renderer.xr.setFramebufferScaleFactor(S.quality==='alta'?1.1:0.85);}
     const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
-    xrSession=s;s.addEventListener('end',()=>{xrSession=null;vrBtn.textContent='Entrar no VR';});
+    xrSession=s;s.addEventListener('end',()=>{xrSession=null;});
     try{renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);}
     catch(e1){try{renderer.xr.setReferenceSpaceType('local');await renderer.xr.setSession(s);}catch(e2){try{await s.end();}catch(_){}throw e2;}}
     try{renderer.xr.setFoveation(S.quality==='alta'?0.5:1);}catch(_){}
-    vrBtn.textContent='Sair do VR';status('VR iniciado: coloque o óculos. Para sair, clique em Sair do VR.',false,8000);
-  }catch(e){
-    vrBtn.textContent='Entrar no VR';
-    if(/already an active/i.test(e.message||''))status('Já existe uma sessão de VR aberta em outra aba ou janela. Feche as outras abas do GM XR, aperte F5 nesta página e clique em Entrar no VR só uma vez.',true,15000);
-    else status('Não foi possível entrar no VR: '+e.message+'. Confira se o óculos está no Link (ambiente do Link aberto no Quest).',true,12000);
-  }finally{xrBusy=false;}
-});
+    $('vrHint').hidden=true;return true;
+  }catch(e){console.warn('VR',e);return false;}
+  finally{xrBusy=false;}
+}
+// entra direto na realidade virtual: no app instalado do Quest a abertura do app ja conta como gesto;
+// no navegador, o primeiro toque em qualquer lugar da tela entra no VR
+function armTap(){const f=async()=>{if(await enterVR()){document.removeEventListener('pointerup',f,true);document.removeEventListener('keydown',f,true);}};document.addEventListener('pointerup',f,true);document.addEventListener('keydown',f,true);}
+if(navigator.xr&&navigator.xr.isSessionSupported){navigator.xr.isSessionSupported('immersive-vr').then(async ok=>{xrOK=ok;if(!ok)return;$('vrHint').hidden=false;if(!(await enterVR()))armTap();}).catch(()=>{});}
 const saved={p:new THREE.Vector3(),q:new THREE.Quaternion(),t:new THREE.Vector3()};
 renderer.xr.addEventListener('sessionstart',()=>{
   S.inXR=true;saved.p.copy(camera.position);saved.q.copy(camera.quaternion);saved.t.copy(controls.target);controls.enabled=false;
@@ -571,7 +573,7 @@ renderer.xr.addEventListener('sessionstart',()=>{
 });
 renderer.xr.addEventListener('sessionend',()=>{
   S.inXR=false;rig.position.set(0,0,0);rig.rotation.set(0,0,0);camera.position.copy(saved.p);camera.quaternion.copy(saved.q);controls.target.copy(saved.t);
-  controls.enabled=S.mode!=='walk';renderer.shadowMap.enabled=$('shadows').checked;dirty();vrBtn.textContent='Entrar no VR';onResize();
+  controls.enabled=S.mode!=='walk';renderer.shadowMap.enabled=$('shadows').checked;dirty();onResize();if(xrOK){$('vrHint').hidden=false;armTap();}
 });
 // controles
 const ctrls=[0,1].map(i=>{
@@ -594,7 +596,7 @@ hudMesh.position.set(0,0.06,-0.09);hudMesh.rotation.x=-0.9;
 let hudMsg='';
 function hud(msg){if(msg!=null)hudMsg=msg;const x=hudCanvas.getContext('2d');x.clearRect(0,0,640,320);x.fillStyle='#12233fee';if(x.roundRect){x.beginPath();x.roundRect(0,0,640,320,28);x.fill();}else x.fillRect(0,0,640,320);
   x.fillStyle='#f07c1e';x.font='700 40px Inter, sans-serif';x.fillText('GM XR',28,56);x.fillStyle='#fff';x.font='600 40px Inter, sans-serif';x.fillText('Modo: '+VR_MODES[S.vrMode],190,56);
-  x.font='400 28px Inter, sans-serif';x.fillStyle='#c9d4e3';['Grip dir.: trocar modo · Gatilho dir.: ação','Gatilho esq.: teleporte · A: forros · B: sol','X: limpar medidas · Y: início'].forEach((t,i)=>x.fillText(t,28,110+i*38));
+  x.font='400 28px Inter, sans-serif';x.fillStyle='#c9d4e3';['Grip dir.: trocar modo · Gatilho dir.: ação','Gatilho esq.: teleporte · A: forros · B: sol','X: limpar medidas · Y: início · Grip esq.: próximo modelo'].forEach((t,i)=>x.fillText(t,28,110+i*38));
   x.fillStyle='#fff';x.font='600 30px Inter, sans-serif';wrap(x,hudMsg,28,240,584,36);hudTex.needsUpdate=true;}
 function wrap(x,t,X,Y,W,L){const w=String(t||'').split(' ');let line='',y=Y;for(const s of w){const tt=line?line+' '+s:s;if(x.measureText(tt).width>W&&line){x.fillText(line,X,y);line=s;y+=L;if(y>Y+L)break;}else line=tt;}x.fillText(line,X,y);}
 const tmpM=new THREE.Matrix4(),o3=new THREE.Vector3(),d3=new THREE.Vector3();
@@ -615,6 +617,7 @@ function onXRButton(h,i){
   else if(h==='right'&&i===5){const nh=S.hour>=17?6:S.hour+2;setSun(nh);$('hour').value=nh;hud('Sol às '+Math.floor(nh)+'h');}
   else if(h==='left'&&i===4){clearMeasures();hud('Medições apagadas');}
   else if(h==='left'&&i===5){rig.position.set(S.spawn.x,floorAt(S.spawn.x,S.spawn.z),S.spawn.z);rig.rotation.set(0,S.spawnYaw,0);hud('De volta ao início');}
+  else if(h==='left'&&i===1){if(!S.lib||!S.lib.length){hud('Nenhum modelo na lista do projeto');return;}S.libIdx=((S.libIdx??-1)+1)%S.lib.length;const m=S.lib[S.libIdx];const f=typeof m==='string'?m:m.arquivo;hud('Abrindo '+((m&&m.nome)||f)+'…');openUrl(new URL('modelos/'+f,location.href).href);}
 }
 const up=new THREE.Vector3(0,1,0);let xrFrame=0;
 function xrInput(dt){
@@ -710,7 +713,7 @@ setSun(10);
 $('load').classList.add('off');window.__gmReady=true;
 const qp=new URLSearchParams(location.search).get('modelo');if(qp)openUrl(qp);
 // lista de modelos hospedados junto do app (modelos/lista.json)
-fetch('modelos/lista.json').then(r=>r.ok?r.json():null).then(list=>{if(!Array.isArray(list)||!list.length)return;$('libWrap').style.display='';
+fetch('modelos/lista.json').then(r=>r.ok?r.json():null).then(list=>{if(!Array.isArray(list)||!list.length)return;S.lib=list;$('libWrap').style.display='';
   $('lib').replaceChildren(...list.map(m=>{const f=typeof m==='string'?m:m.arquivo;const n=typeof m==='string'?m:(m.nome||m.arquivo);return el('button',{cls:'item',onclick:()=>openUrl(new URL('modelos/'+f,location.href).href)},[el('span',{cls:'t',text:n})]);}));}).catch(()=>{});
 // app instalável e uso offline
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}
