@@ -927,7 +927,8 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
   const marbleBump=cvTex(1024,1024,(x,w,h)=>{x.fillStyle='#808080';x.fillRect(0,0,w,h);for(let i=0;i<9000;i++){x.fillStyle=`rgba(${R()<0.5?0:255},${R()<0.5?0:255},${R()<0.5?0:255},0.035)`;x.fillRect(R()*w,R()*h,1+R()*2,1+R()*2);}});marbleBump.colorSpace=THREE.NoColorSpace;
   // ---------- piso de madeira escura, teto luminoso com trilhos pretos
   const fl=add(new THREE.PlaneGeometry(W,D),M({map:oak,roughness:0.42,envMapIntensity:0.9}),0,0,(zF+zB)/2,0,false);fl.rotation.x=-Math.PI/2;
-  const glow=new THREE.MeshBasicMaterial({color:'#f3f3f1',toneMapped:false});const ceil=add(new THREE.PlaneGeometry(W,D),glow,0,H,(zF+zB)/2,0,false);ceil.rotation.x=Math.PI/2;
+  const glow=new THREE.MeshBasicMaterial({color:'#f3f3f1',toneMapped:false});add(new THREE.BoxGeometry(W,0.15,D),glow,0,H+0.075,(zF+zB)/2,0,false);add(new THREE.BoxGeometry(W,0.2,D),M({color:'#141414',roughness:1}),0,-0.101,(zF+zB)/2,0,false);// teto e laje fechados (sala sem aberturas)
+  G.userData.box={x0:-6.2,x1:3.8,z0:zF+0.3,z1:zB-0.3,y0:0.25,y1:H-0.3};
   const black=M({color:'#141517',roughness:0.45,metalness:0.6});
   for(let z=zF+1;z<zB;z+=1.6){add(new THREE.BoxGeometry(W*0.62,0.04,0.05),black,0.6,H-0.04,z,0,false);for(let k=0;k<4;k++){const sx=-2.6+k*2.3+(R()-0.5);add(new THREE.CylinderGeometry(0.035,0.035,0.16,12),black,sx,H-0.14,z,0,false);}}
   // ---------- pilares e vigas em reboco grafite (à esquerda)
@@ -1062,7 +1063,7 @@ function setMaquete(on){if(on===MQ.on)return;
     // luz de vitrine sobre a mesa (sombra da maquete no mármore)
     sun.position.set(MQ.base.x+1.2,MQ.base.y+3.2,MQ.base.z+0.8);sun.target.position.copy(MQ.base);sun.target.updateMatrixWorld();{const c=sun.shadow.camera;c.left=c.bottom=-1.6;c.right=c.top=1.6;c.near=0.5;c.far=8;c.updateProjectionMatrix();}sun.intensity=1.8;sun.color.set('#fff3e4');hemi.intensity=1.05;hemi.color.set('#ffffff');hemi.groundColor.set('#5a4636');
     placeMaq();updatePickables();
-    if(!S.inXR){MQ.saveCtl=[controls.minDistance,controls.maxDistance];controls.minDistance=0.3;controls.maxDistance=8;if(S.mode==='walk')setMode('orbit');controls.enabled=true;
+    if(!S.inXR){MQ.saveCtl=[controls.minDistance,controls.maxDistance];controls.minDistance=0.3;controls.maxDistance=4.5;if(S.mode==='walk')setMode('orbit');controls.enabled=true;
       maqPose(MQ.pose||'pe');}
     else hud('Maquete: escolha o nível no painel à esquerda');
     if(!UI.group.visible)showMenu(true,false);panel.mesh.visible=false;mqPanelPlace();}
@@ -1165,6 +1166,10 @@ function walk(dt){
 function onResize(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h||renderer.xr.isPresenting)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 new ResizeObserver(onResize).observe(view);onResize();
 const clock=new THREE.Clock();
+// a sala da maquete é fechada: no computador a câmera e no óculos a pessoa ficam sempre dentro dela
+function maqKeepInside(){const b=MQ.room&&MQ.room.userData.box;if(!b)return;const cl=(v,a,c)=>Math.min(c,Math.max(a,v));
+  if(S.inXR){camera.getWorldPosition(_p);const l=MQ.room.worldToLocal(_p.clone()),c=l.clone();c.x=cl(c.x,b.x0,b.x1);c.z=cl(c.z,b.z0,b.z1);if(c.distanceToSquared(l)>1e-8){const w=MQ.room.localToWorld(c);rig.position.x+=w.x-_p.x;rig.position.z+=w.z-_p.z;}return;}
+  const l=MQ.room.worldToLocal(camera.position.clone()),c=l.clone();c.x=cl(c.x,b.x0,b.x1);c.y=cl(c.y,b.y0,b.y1);c.z=cl(c.z,b.z0,b.z1);if(c.distanceToSquared(l)>1e-8)camera.position.copy(MQ.room.localToWorld(c));}
 renderer.setAnimationLoop(()=>{
   if(MQ.pa)mqPanelTick();
   const dt=Math.min(0.05,clock.getDelta());
@@ -1174,6 +1179,7 @@ renderer.setAnimationLoop(()=>{
   else if(UI.lobby){}
   else if(S.mode==='walk')walk(dt);
   else controls.update();
+  if(MQ.on)maqKeepInside();
   renderer.render(scene,camera);
   if(UI.group.visible){const cp=renderer.clippingPlanes;renderer.clippingPlanes=[];renderer.autoClear=false;renderer.clearDepth();renderer.render(uiScene,camera);renderer.autoClear=true;renderer.clippingPlanes=cp;}
 });
