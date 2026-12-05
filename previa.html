@@ -1042,7 +1042,7 @@ function setMaquete(on){if(on===MQ.on)return;
     const sz=S.bbox.getSize(new THREE.Vector3());MQ.k=0.95/Math.max(sz.x,sz.z,0.5);camera.getWorldPosition(_p);
     const fl=S.inXR?rig.position.y:0;let yaw=0;if(S.inXR){_e.setFromQuaternion(camera.getWorldQuaternion(_q),'YXZ');yaw=_e.y;MQ.base.set(_p.x-Math.sin(yaw)*1.05,fl+TH+LAWN_T,_p.z-Math.cos(yaw)*1.05);MQ.fl=fl;}else MQ.base.set(0,TH+LAWN_T,0);
     if(!MQ.room){MQ.room=buildShowroom();scene.add(MQ.room);}MQ.room.visible=true;MQ.room.position.set(MQ.base.x,fl,MQ.base.z);MQ.room.rotation.set(0,yaw,0);MQ.yaw=yaw;MQ.room.updateMatrixWorld(true);
-    dockOnTable(true);dockTable.position.copy(MQ.room.localToWorld(new THREE.Vector3(0,TH+0.0015,MQ.slot)));dockTable.rotation.set(0,yaw,0);dockTable.updateMatrixWorld(true);
+    dockOnTable(true);dockTable.position.copy(MQ.room.localToWorld(new THREE.Vector3(0,TH+0.0045,MQ.slot)));dockTable.rotation.set(0,yaw,0);dockTable.updateMatrixWorld(true);
     if(MQ.ped)MQ.ped.visible=false;lobbyFloor.visible=lobbySky.visible=false;sky.visible=ground.visible=false;scene.fog=null;scene.background=new THREE.Color('#2a2a2c');reticle.visible=false;clearHL();
     // luz de vitrine sobre a mesa (sombra da maquete no mármore)
     sun.position.set(MQ.base.x+1.2,MQ.base.y+3.2,MQ.base.z+0.8);sun.target.position.copy(MQ.base);sun.target.updateMatrixWorld();{const c=sun.shadow.camera;c.left=c.bottom=-1.6;c.right=c.top=1.6;c.near=0.5;c.far=8;c.updateProjectionMatrix();}sun.intensity=1.8;sun.color.set('#fff3e4');hemi.intensity=1.05;hemi.color.set('#ffffff');hemi.groundColor.set('#5a4636');
