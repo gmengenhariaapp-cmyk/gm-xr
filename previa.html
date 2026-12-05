@@ -1174,8 +1174,8 @@ function buildSample(){
   const pbr=(n,tile,tint='#ffffff',o={})=>{const m=new THREE.MeshStandardMaterial(Object.assign({map:ptex(n,'diff',true),normalMap:ptex(n,'nor_gl'),roughnessMap:ptex(n,'arm'),color:tint,roughness:1,metalness:0},o));m.userData.tile=tile;return m;};
   const M={
     reboco:pbr('beige_wall_001',2.5,'#fbf8f2'),cedro:pbr('japanese_cedar_planks',1.6),pedra:pbr('stacked_stone_wall',1.6,'#e8e2d8'),
-    porc:pbr('floor_tiles_08',2.4,'#f4efe6',{roughness:0.55}),lamin:pbr('laminate_floor_02',2.0),banho:pbr('floor_tiles_08',1.2,'#e9e6e1',{roughness:0.5}),
-    concreto:pbr('concrete_floor_02',3),pavers:pbr('concrete_pavers_02',2.2),grama:pbr('leafy_grass',2.5),muro:pbr('beige_wall_002',2.5,'#f1ece3'),
+    porc:pbr('marble_01',2.4,'#ffffff',{roughness:0.4}),lamin:pbr('laminate_floor_02',2.0),banho:pbr('floor_tiles_08',1.2,'#e9e6e1',{roughness:0.5}),
+    concreto:pbr('concrete_floor_02',3),pavers:pbr('concrete_pavers_02',2.2),grama:pbr('leafy_grass',2.5,'#a6d872'),muro:pbr('beige_wall_002',2.5,'#f1ece3'),
     linho:pbr('rough_linen',0.8,'#efe9df'),tapete:pbr('rough_linen',0.5,'#a99a86'),
     pintura:std('#f3f1ec',0.92),laje:std('#bfbbb3',0.9),forro:std('#f7f6f3',0.95),
     vidro:new THREE.MeshPhysicalMaterial({color:'#c9dde8',transparent:true,opacity:0.22,roughness:0.03,metalness:0,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:1.6}),
@@ -1201,8 +1201,7 @@ function buildSample(){
       else if(o.k==='door'||o.k==='pivot'){const lw=o.k==='pivot'?o.w:o.w-0.04,lt=0.045,mat=o.k==='pivot'?M.cedro:M.madeiraClara;
         // folha aberta a 90° encostada no batente (dá para passar caminhando)
         const hx=X?o.at-o.w/2:cx,hz=X?cz:o.at-o.w/2,side=o.open||-outSign;
-        if(o.k==='pivot'){B(gPor,mat,X?lt:lw,o.h,X?lw:lt,X?o.at-o.w*0.15:cx+side*lw/2,yc,X?cz+side*lw/2:o.at-o.w*0.15);}
-        else B(gPor,mat,X?lt:lw,o.h,X?lw:lt,X?hx+lt/2:cx+side*lw/2,yc,X?cz+side*lw/2:hz+lt/2);
+        B(gPor,mat,X?lt:lw,o.h,X?lw:lt,X?hx+lt/2:cx+side*lw/2,yc,X?cz+side*lw/2:hz+lt/2);
         B(gPor,M.alu,X?o.w:T+0.01,0.04,X?T+0.01:o.w,cx,yb+o.h+0.02,cz);}}
     piece(cur,b,0,H);}
   // ---------- terreno 15 x 22 m: grama, calçadas e piso externo
