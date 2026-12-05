@@ -345,7 +345,7 @@ async function openBuffer(name,buf){
     else if(e==='obj')content=new OBJLoader().parse(new TextDecoder().decode(buf));
     else{status('Formato não suportado: .'+e,true);return;}
     if(e!=='ifc'&&S.ifcId!=null){try{S.ifcApi.CloseModel(S.ifcId)}catch(_){}S.ifcId=null;}
-    mount(content,name,name.replace(/\.[^.]+$/,''));setLobby(false);
+    mount(content,name,name.replace(/\.[^.]+$/,''));setLobby(false);goRoom();
   }catch(err){console.error(err);status('Não foi possível abrir: '+(err.message||err),true,12000);}
 }
 async function openFile(f){if(!f)return;status('Lendo '+f.name+' ('+fmt(f.size/1048576,1)+' MB)…',false,0);openBuffer(f.name,await f.arrayBuffer());}
@@ -536,7 +536,7 @@ cv.addEventListener('pointermove',e=>{if(UI.group.visible&&!renderer.xr.isPresen
 cv.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<6)click(e);down=null;});
 cv.addEventListener('dblclick',e=>{if(UI.lobby||MQ.on)return;const h=screenHit(e);if(!h)return;if(S.mode==='orbit'){controls.target.copy(h.point);controls.update();}else if(S.mode==='walk'){const n=h.face?h.face.normal.clone().transformDirection(h.object.matrixWorld):new THREE.Vector3(0,1,0);if(n.y>0.6)camera.position.set(h.point.x,h.point.y+1.6,h.point.z);}});
 function screenHit(e){const r=cv.getBoundingClientRect();const v=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(v,camera);return cast(ray.ray.origin.clone(),ray.ray.direction.clone());}
-function uiScreen(e){if(!UI.group.visible)return null;const r=cv.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);return uiHit(ray.ray.origin.clone(),ray.ray.direction.clone());}
+function uiScreen(e){if(!UI.group.visible&&!dockTable.userData.on)return null;const r=cv.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);return uiHit(ray.ray.origin.clone(),ray.ray.direction.clone());}
 function click(e){if(uiScreen(e))return;if(UI.lobby)return;if(MQ.on){const h=screenHit(e);if(h&&h.object!==ground)maqTeleport(h.point);return;}const h=screenHit(e);if(!h)return;
   if(S.mode==='measure')status(measureAt(h.point));
   else if(S.mode==='issue'){if(h.object===ground&&!S.content)return;createIssue(h.point);status('Apontamento criado. Preencha os dados no painel.');}
@@ -591,14 +591,15 @@ if(navigator.xr&&navigator.xr.isSessionSupported){navigator.xr.isSessionSupporte
 const saved={p:new THREE.Vector3(),q:new THREE.Quaternion(),t:new THREE.Vector3()};
 renderer.xr.addEventListener('sessionstart',()=>{
   S.inXR=true;saved.p.copy(camera.position);saved.q.copy(camera.quaternion);saved.t.copy(controls.target);controls.enabled=false;
-  if(UI.lobby){rig.position.set(0,0,0);rig.rotation.set(0,0,0);camera.position.set(0,0,0);UI.place=3;hud('Escolha um modelo no painel');}
+  if(MQ.on){rig.position.set(0,0,0);rig.rotation.set(0,0,0);UI.place=3;setTimeout(()=>{if(S.inXR&&MQ.on){setMaquete(false);setMaquete(true);}},400);}
+  else if(UI.lobby){rig.position.set(0,0,0);rig.rotation.set(0,0,0);camera.position.set(0,0,0);UI.place=3;hud('Escolha um modelo no painel');}
   else{let x=S.spawn.x,z=S.spawn.z,yaw=S.spawnYaw;if(S.mode==='walk'){x=camera.position.x;z=camera.position.z;yaw=look.yaw;}
   rig.position.set(x,floorAt(x,z,S.mode==='walk'?camera.position.y:undefined),z);rig.rotation.set(0,yaw,0);UI.place=3;}
   if(S.quality==='leve'){renderer.shadowMap.enabled=false;}dirty();hud();
 });
 renderer.xr.addEventListener('sessionend',()=>{
   S.inXR=false;rig.position.set(0,0,0);rig.rotation.set(0,0,0);camera.position.copy(saved.p);camera.quaternion.copy(saved.q);controls.target.copy(saved.t);
-  controls.enabled=S.mode!=='walk';renderer.shadowMap.enabled=$('shadows').checked;dirty();onResize();showMenu(true,UI.lobby);if(UI.lobby)controls.enabled=false;if(xrOK){$('vrHint').hidden=false;armTap();}
+  controls.enabled=S.mode!=='walk';renderer.shadowMap.enabled=$('shadows').checked;if(MQ.on){setMaquete(false);setMaquete(true);}dirty();onResize();showMenu(true,UI.lobby);if(UI.lobby)controls.enabled=false;if(xrOK){$('vrHint').hidden=false;armTap();}
 });
 // controles
 const ctrls=[0,1].map(i=>{
@@ -743,6 +744,7 @@ function icon(x,n,cx,cy,s,col='#fff'){x.save();x.translate(cx,cy);x.scale(s/100,
   else if(n==='folder'){x.moveTo(-46,36);x.lineTo(-46,-30);x.lineTo(-14,-30);x.lineTo(-4,-18);x.lineTo(46,-18);x.lineTo(46,36);x.closePath();}
   else if(n==='link'){x.save();x.rotate(-Math.PI/4);x.roundRect?x.roundRect(-46,-14,50,28,14):x.rect(-46,-14,50,28);x.roundRect?x.roundRect(-4,-14,50,28,14):x.rect(-4,-14,50,28);x.restore();}
   else if(n==='book'){x.moveTo(0,-30);x.lineTo(0,40);x.moveTo(0,-30);x.quadraticCurveTo(-24,-42,-46,-34);x.lineTo(-46,30);x.quadraticCurveTo(-24,22,0,40);x.quadraticCurveTo(24,22,46,30);x.lineTo(46,-34);x.quadraticCurveTo(24,-42,0,-30);}
+  else if(n==='vr'){x.roundRect?x.roundRect(-48,-26,96,52,20):x.rect(-48,-26,96,52);C(-21,0,12);C(21,0,12);x.moveTo(-6,26);x.quadraticCurveTo(0,12,6,26);}
   else if(n==='cube'){x.moveTo(0,-44);x.lineTo(40,-22);x.lineTo(40,24);x.lineTo(0,46);x.lineTo(-40,24);x.lineTo(-40,-22);x.closePath();x.moveTo(-40,-22);x.lineTo(0,0);x.lineTo(40,-22);x.moveTo(0,0);x.lineTo(0,46);}
   else if(n==='house'){x.moveTo(-50,-2);x.lineTo(0,-44);x.lineTo(50,-2);x.moveTo(-36,-12);x.lineTo(-36,40);x.lineTo(36,40);x.lineTo(36,-12);x.moveTo(-10,40);x.lineTo(-10,12);x.lineTo(10,12);x.lineTo(10,40);}
   x.stroke();x.restore();}
@@ -751,18 +753,18 @@ function icon(x,n,cx,cy,s,col='#fff'){x.save();x.translate(cx,cy);x.scale(s/100,
 
 // barra de ferramentas 3D em três peças (logo, botões, relógio), curva e deitada em direção ao usuário como no Quest.
 // Todas as funções do app ficam aqui; cada botão abre a janela curva na seção certa.
-const DOCK=[['modelos','grid','Modelos'],['navegar','orbit','Orbitar / caminhar'],['medir','ruler','Medir'],['apontar','pin','Apontar'],['info','info','Informações do elemento'],['maquete','cube','Maquete'],
+const DOCK=[['modelos','grid','Modelos'],['navegar','orbit','Orbitar / caminhar'],['medir','ruler','Medir'],['apontar','pin','Apontar'],['info','info','Informações do elemento'],['maquete','vr','Imersão no projeto'],['painel','cube','Painel da maquete'],
   ['categorias','layers','Categorias'],['apontamentos','list','Lista de apontamentos'],['medicoes','tape','Medições'],['corte','cut','Corte horizontal'],['forros','roof','Forros e coberturas'],
   ['sol','sun','Hora do sol'],['ajustes','gear','Ajustes'],['recentrar','center','Recentralizar'],['sair','exit','Sair do VR']];
 const MODE_OF={navegar:0,medir:1,apontar:2,info:3},DESK_OF={medir:'measure',apontar:'issue',info:'info'};
 const VIEW_OF={modelos:'todos',categorias:'cats',apontamentos:'issues',medicoes:'meas',ajustes:'ajustes'};
 const DR=0.9,DT=1.0,DY=-0.5,DH=0.1,BW=3030,GMW=1.45,GMH=1.0,CKW=1.75,CKH=1.15,HG=0.002;const dBar=BW/200*DH,dTot=DH*GMW+HG+dBar+HG+DH*CKW,d0=-dTot/2;
 function bevel(x,X,Y,W,H,r,base,hi){const g=x.createLinearGradient(0,Y,0,Y+H);g.addColorStop(0,hi);g.addColorStop(0.18,base);g.addColorStop(1,base);rr(x,X,Y,W,H,r,g);}
-function dockActive(id){if(id==='maquete')return MQ.on;if(VIEW_OF[id])return panel.mesh.visible&&UI.view===VIEW_OF[id];
+function dockActive(id){if(id==='painel')return MQ.on&&!!MQ.pOpen;if(id==='maquete')return !MQ.on&&!UI.lobby;if(VIEW_OF[id])return panel.mesh.visible&&UI.view===VIEW_OF[id];
   if(id==='corte')return $('cutOn').checked;if(UI.lobby)return false;
   if(id==='navegar')return S.inXR?S.vrMode===0:S.mode==='walk';
   return MODE_OF[id]!=null&&(S.inXR?S.vrMode===MODE_OF[id]:S.mode===DESK_OF[id]);}
-function dockTip(id,tip){if(id==='sair')return S.inXR?'Sair do VR':'Tela cheia';if(id==='navegar')return S.inXR?'Teleporte':S.mode==='walk'?'Caminhar (clique para orbitar)':'Orbitar (clique para caminhar)';return tip;}
+function dockTip(id,tip){if(id==='maquete')return MQ.on?'Imersão no projeto':'Voltar para a sala da maquete';if(id==='sair')return S.inXR?'Sair do VR':'Tela cheia';if(id==='navegar')return S.inXR?'Teleporte':S.mode==='walk'?'Caminhar (clique para orbitar)':'Orbitar (clique para caminhar)';return tip;}
 let KEYS=[];
 // barra igual à do Quest (conferida quadro a quadro no vídeo), em cores claras:
 // bandeja com borda arredondada; botões quadrados rebaixados dentro dela, separados por frisos; tampas mais escuras nas pontas;
@@ -776,7 +778,7 @@ const CAP=26,CAPR=90;
 const dock=uiSurface('dock',BW,200,dBar,DH,DR,DT,DY,(s,x)=>{rr(x,0,0,BW,200,42,'#d3d8de');rr(x,8,3,BW-16,7,4,'rgba(255,255,255,0.75)');rr(x,8,192,BW-16,5,3,'rgba(150,158,168,0.45)');
   rr(x,12,16,BW-24,168,16,'#bfc5cd');rr(x,12,16,CAP,168,16,'#aab1ba');rr(x,BW-12-CAPR,16,CAPR,168,16,'#aab1ba');
   const n=DOCK.length,x0=12+CAP+3,pw=(BW-24-CAP-CAPR-6)/n;
-  DOCK.forEach(([id,ic,tip],i)=>{const X=x0+i*pw,W=pw-5,act=dockActive(id),hv=isHov(s,id),name=id==='navegar'&&(S.inXR||S.mode==='walk')?'walk':id==='sair'&&!S.inXR?'full':ic;
+  DOCK.forEach(([id,ic,tip],i)=>{const X=x0+i*pw,W=pw-5,act=dockActive(id),hv=isHov(s,id),name=id==='maquete'?(MQ.on?'vr':'cube'):id==='navegar'&&(S.inXR||S.mode==='walk')?'walk':id==='sair'&&!S.inXR?'full':ic;
     tile(x,X+2.5,20,W,160,9,hv);icon(x,name,X+2.5+W/2,100,52,act?'#f07c1e':'#2b3138');
     if(act){x.beginPath();x.arc(X+W-6,22,8,0,Math.PI*2);x.fillStyle='#f07c1e';x.fill();}
     s.regions.push({id,x:X,y:0,w:pw,h:200,tip:dockTip(id,tip)});});},0.012,(d0+DH*GMW+HG+dBar/2)/DR);
@@ -787,7 +789,20 @@ const dockClk=uiSurface('dockClk',CKP[0],CKP[1],DH*CKW,DH*CKH,DR,DT+0.18,DY-0.00
 const DK=[dockGM,dock,dockClk];
 // sombra suave embaixo da barra (visual cerâmico)
 const shadowTex=(()=>{const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');x.filter='blur(14px)';x.fillStyle='#000';x.beginPath();x.roundRect?x.roundRect(40,34,432,60,30):x.rect(40,34,432,60);x.fill();return new THREE.CanvasTexture(c);})();
-DK.forEach(s=>{const g=new THREE.PlaneGeometry(s.w+0.05,s.h+0.06,Math.max(8,Math.ceil(s.w/s.R*40)),2);g.translate(0,-0.018,-0.06);const m=new THREE.Mesh(bend(g,s.R,s.tilt),new THREE.MeshBasicMaterial({color:'#000',alphaMap:shadowTex,transparent:true,opacity:0.28,depthWrite:false,toneMapped:false,fog:false}));m.renderOrder=-2;s.mesh.add(m);});const redrawDock=()=>DK.forEach(redraw);const dockVis=on=>DK.forEach(s=>s.mesh.visible=on);
+function dockShadow(s){const g=new THREE.PlaneGeometry(s.w+0.05,s.h+0.06,Math.max(8,Math.ceil(s.w/s.R*40)),2);g.translate(0,-0.018,-0.06);const m=new THREE.Mesh(bend(g,s.R,s.tilt),new THREE.MeshBasicMaterial({color:'#000',alphaMap:shadowTex,transparent:true,opacity:0.28,depthWrite:false,toneMapped:false,fog:false}));m.renderOrder=-2;s.mesh.add(m);}
+DK.forEach(dockShadow);const redrawDock=()=>DK.forEach(redraw);const dockVis=on=>DK.forEach(s=>s.mesh.visible=on);
+// refaz a geometria de uma peça da interface (curva ou reta) mantendo a mesma textura e as mesmas áreas de clique
+function buildSurf(s,shadow){const g=s.mesh;for(const c of [...g.children]){if(c===s.face)continue;g.remove(c);c.geometry.dispose();if(c.material!==rimMat)c.material.dispose();}
+  const segs=s.R<0?2:Math.max(8,Math.ceil(s.w/s.R*40));s.face.geometry.dispose();s.face.geometry=bend(new THREE.PlaneGeometry(s.w,s.h,segs,4),s.R,s.tilt);
+  if(s.depth>0)g.add(...roundBody(s.w,s.h,s.rad??Math.min(s.h*0.21,0.05),s.depth,s.R,s.tilt,segs));if(shadow&&s.R>0)dockShadow(s);
+  g.position.set(s.R<0?s.ang:0,s.y,0);g.rotation.set(0,s.R<0?0:-s.ang,0);}
+// na maquete a barra fica deitada, encaixada numa faixa de vidro na borda da frente do tampo da mesa
+const dockTable=new THREE.Group();dockTable.userData.on=false;const DKS=0.75;dockTable.scale.setScalar(DKS);
+function dockOnTable(on){if(on===dockTable.userData.on)return;dockTable.userData.on=on;
+  const P=[[dockGM,0.007,0.008,d0+DH*GMW/2],[dock,0.012,undefined,d0+DH*GMW+HG+dBar/2],[dockClk,0.006,0.008,-d0-DH*CKW/2]];
+  for(const [s,depth,rad,x] of P){if(!s.orig)s.orig={R:s.R,tilt:s.tilt,y:s.y,ang:s.ang};Object.assign(s,on?{R:-1e-4,tilt:Math.PI/2,y:0,ang:x}:s.orig);s.depth=depth;s.rad=rad;buildSurf(s,!on);(on?dockTable:UI.group).add(s.mesh);}
+  if(!tip.orig)tip.orig={R:tip.R,tilt:tip.tilt,y:tip.y,ang:0};Object.assign(tip,on?{R:-(DH/2+0.035),tilt:Math.PI/2,y:0,ang:0}:tip.orig);tip.depth=0;buildSurf(tip,false);(on?dockTable:UI.group).add(tip.mesh);tip.mesh.visible=false;
+  if(on)uiScene.add(dockTable);else uiScene.remove(dockTable);dockVis(on||UI.group.visible);}
 
 // ---------- janela curva com todas as seções
 function libCards(){const cards=[];
@@ -902,9 +917,14 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
       for(let i=0;i<20;i++){const g=x.createRadialGradient(R()*w,R()*h,0,R()*w,R()*h,60+R()*120);g.addColorStop(0,'rgba(90,88,94,0.16)');g.addColorStop(1,'rgba(90,88,94,0)');x.fillStyle=g;x.fillRect(0,0,w,h);}},[1,3]);
   const rugT=cvTex(512,512,(x,w,h)=>{x.fillStyle='#cfccc6';x.fillRect(0,0,w,h);for(let i=0;i<16000;i++){x.fillStyle=`rgba(${R()<0.5?150:245},${R()<0.5?146:242},${R()<0.5?140:236},${0.18+R()*0.25})`;x.fillRect(R()*w,R()*h,2,2);}},[4,3]);
   const fabricT=(c)=>cvTex(256,256,(x,w,h)=>{x.fillStyle=c;x.fillRect(0,0,w,h);for(let i=0;i<5000;i++){x.fillStyle=`rgba(${R()<0.5?0:255},${R()<0.5?0:255},${R()<0.5?0:255},${0.03+R()*0.05})`;x.fillRect(R()*w,R()*h,1+R()*2,1);}},[3,3]);
-  const marble=cvTex(1024,1024,(x,w,h)=>{x.fillStyle='#f4f3f0';x.fillRect(0,0,w,h);x.lineCap='round';
-      for(let i=0;i<28;i++){let px=R()*w,py=R()*h;const ang=R()*Math.PI;x.strokeStyle=`rgba(${95+R()*40|0},${97+R()*40|0},${104+R()*40|0},${0.3+R()*0.45})`;x.lineWidth=0.8+R()*(i<6?4.5:2);x.beginPath();x.moveTo(px,py);
-        for(let k=0;k<14;k++){px+=Math.cos(ang+(R()-0.5)*1.4)*45;py+=Math.sin(ang+(R()-0.5)*1.4)*45;x.lineTo(px,py);}x.stroke();}x.filter='blur(1.2px)';x.drawImage(x.canvas,0,0);x.filter='none';});
+  const marble=cvTex(2048,2048,(x,w,h)=>{x.fillStyle='#f3f2ef';x.fillRect(0,0,w,h);
+      // nuvens cinza-quentes bem suaves
+      for(let i=0;i<70;i++){const cx=R()*w,cy=R()*h,rr0=120+R()*420,g=x.createRadialGradient(cx,cy,0,cx,cy,rr0),t=R()<0.5?'206,204,200':'228,226,221';g.addColorStop(0,`rgba(${t},${0.10+R()*0.14})`);g.addColorStop(1,`rgba(${t},0)`);x.fillStyle=g;x.fillRect(0,0,w,h);}
+      const vein=(lw,a,blur,n)=>{x.filter=`blur(${blur}px)`;for(let i=0;i<n;i++){let px=R()*w*1.2-w*0.1,py=R()*h;const ang=-0.55+(R()-0.5)*0.7;x.strokeStyle=`rgba(${110+R()*40|0},${112+R()*40|0},${118+R()*40|0},${a*(0.5+R()*0.5)})`;x.lineWidth=lw*(0.5+R());x.beginPath();x.moveTo(px,py);
+        for(let k=0;k<26;k++){const d=30+R()*50,da=(R()-0.5)*1.3;px+=Math.cos(ang+da)*d;py+=Math.sin(ang+da)*d;x.lineTo(px,py);if(R()<0.08){x.stroke();x.lineWidth*=0.6;x.beginPath();x.moveTo(px,py);}}x.stroke();}x.filter='none';};
+      vein(26,0.10,22,9);vein(9,0.22,6,14);vein(2.6,0.45,1.2,22);vein(1.1,0.55,0.4,30);
+      const id=x.getImageData(0,0,w,h),d=id.data;for(let i=0;i<d.length;i+=4){const n=(R()-0.5)*5;d[i]+=n;d[i+1]+=n;d[i+2]+=n;}x.putImageData(id,0,0);});
+  const marbleBump=cvTex(1024,1024,(x,w,h)=>{x.fillStyle='#808080';x.fillRect(0,0,w,h);for(let i=0;i<9000;i++){x.fillStyle=`rgba(${R()<0.5?0:255},${R()<0.5?0:255},${R()<0.5?0:255},0.035)`;x.fillRect(R()*w,R()*h,1+R()*2,1+R()*2);}});marbleBump.colorSpace=THREE.NoColorSpace;
   // ---------- piso de madeira escura, teto luminoso com trilhos pretos
   const fl=add(new THREE.PlaneGeometry(W,D),M({map:oak,roughness:0.42,envMapIntensity:0.9}),0,0,(zF+zB)/2,0,false);fl.rotation.x=-Math.PI/2;
   const glow=new THREE.MeshBasicMaterial({color:'#f3f3f1',toneMapped:false});const ceil=add(new THREE.PlaneGeometry(W,D),glow,0,H,(zF+zB)/2,0,false);ceil.rotation.x=Math.PI/2;
@@ -927,9 +947,18 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
   const rugM=M({map:rugT,roughness:1});const rug1=add(new THREE.PlaneGeometry(4.6,3.4),rugM,0,0.008,-0.4,0,false);rug1.rotation.x=-Math.PI/2;
   const rug2=add(new THREE.PlaneGeometry(4,3),rugM,-0.2,0.008,-5.2,0,false);rug2.rotation.x=-Math.PI/2;
   // ---------- mesa de centro de mármore com a maquete
-  add(RoundedBox?new RoundedBox(1.5,0.045,0.95,4,0.012):new THREE.BoxGeometry(1.5,0.045,0.95),new THREE.MeshPhysicalMaterial({map:marble,roughness:0.18,clearcoat:0.8,clearcoatRoughness:0.12,envMapIntensity:1.2}),0,TH-0.0225,0);
-  const metal=M({color:'#1f2124',roughness:0.35,metalness:0.85});
-  for(const [a,b] of [[-0.62,-0.36],[0.62,-0.36],[-0.62,0.36],[0.62,0.36]])add(new THREE.BoxGeometry(0.035,TH-0.045,0.035),metal,a,(TH-0.045)/2,b);
+  const TW=1.8,TD=1.3,TT=0.04,TZ=0.06;MQ.tbl={w:TW,d:TD,z:TZ};
+  const marbleM=new THREE.MeshPhysicalMaterial({map:marble,bumpMap:marbleBump,bumpScale:0.4,roughness:0.12,clearcoat:1,clearcoatRoughness:0.06,specularIntensity:0.9,envMapIntensity:1.25});
+  add(RoundedBox?new RoundedBox(TW,TT,TD,6,0.008):new THREE.BoxGeometry(TW,TT,TD),marbleM,0,TH-TT/2,TZ);
+  // base em aço escovado: dois quadros em U ligados por uma travessa
+  const steel=M({color:'#b9bcc0',roughness:0.32,metalness:1,envMapIntensity:1});const tb=0.028,lh=TH-TT;
+  for(const sx of [-1,1]){const x0=sx*(TW/2-0.14);add(new THREE.BoxGeometry(tb,lh,tb),steel,x0,lh/2,TZ-TD/2+0.12);add(new THREE.BoxGeometry(tb,lh,tb),steel,x0,lh/2,TZ+TD/2-0.12);
+    add(new THREE.BoxGeometry(tb,tb,TD-0.24+tb),steel,x0,tb/2,TZ);add(new THREE.BoxGeometry(tb,tb,TD-0.24+tb),steel,x0,lh-tb/2,TZ);}
+  add(new THREE.BoxGeometry(TW-0.28,tb,tb),steel,0,lh-tb/2,TZ);
+  // faixa de vidro escuro rente ao tampo, na borda da frente, onde a barra de ferramentas fica encaixada
+  const DL=dTot*DKS,DW=DH*DKS*1.15;MQ.slot=TZ+TD/2-0.075;
+  add(new THREE.BoxGeometry(DL+0.075,0.002,DW+0.055),M({color:'#8e9399',roughness:0.3,metalness:1}),0,TH+0.0004,MQ.slot,0,false);
+  add(new THREE.BoxGeometry(DL+0.06,0.0024,DW+0.04),new THREE.MeshPhysicalMaterial({color:'#0e1013',roughness:0.06,clearcoat:1,clearcoatRoughness:0.03,metalness:0.2}),0,TH+0.0008,MQ.slot,0,false);
   // ---------- móveis reais (modelos 3D com materiais de verdade, carregados da internet):
   // sofá de veludo e poltrona Sheen (Wayfair, Khronos glTF Sample Assets, CC BY 4.0); pufe, poltronas e plantas (Poly Haven, CC0)
   const PH=n=>`https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/${n}/${n}_1k.gltf`,KH=n=>`https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@main/Models/${n}/glTF-Binary/${n}.glb`;
@@ -979,7 +1008,14 @@ function detectLevels(){const bb=S.bbox,rc=new THREE.Raycaster(),objs=pickables.
       rc.set(new THREE.Vector3(x,l.y+0.3,z),UPV);const h=rc.intersectObjects(objs,false)[0];if(!h||h.point.y<l.y+1.9||h.point.y>top)continue;const k=Math.round(h.point.y/0.05);nb.set(k,(nb.get(k)||0)+1);}
     let best=null;for(const [k,c] of nb)if(!best||c>best[1])best=[k,c];l.forro=best?best[0]*0.05:(lv[li+1]?lv[li+1].y-0.15:null);});
   rc.firstHitOnly=false;return lv;}
-function placeMaq(){const c=new THREE.Vector3(S.center.x,S.bbox.min.y,S.center.z).multiplyScalar(MQ.k).applyAxisAngle(up,MQ.rot);
+// gramado da maquete: placa com o terreno em volta do projeto (como a base de uma maquete física), gira e muda de escala junto com o modelo
+const LAWN_T=0.012;
+function maqLawn(){if(!MQ.lawn){MQ.lawnTex=grassTex.clone();MQ.lawnTex.needsUpdate=true;const side=new THREE.MeshStandardMaterial({color:'#efece4',roughness:0.7}),top=new THREE.MeshStandardMaterial({map:MQ.lawnTex,roughness:1,color:'#cfe0b0'});
+    MQ.lawn=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),[side,side,top,side,side,side]);MQ.lawn.receiveShadow=true;MQ.lawn.castShadow=true;scene.add(MQ.lawn);}
+  const sz=S.bbox.getSize(new THREE.Vector3()),mg=Math.max(sz.x,sz.z)*0.12+1.5,ax=sz.x+2*mg,az=sz.z+2*mg,lw=Math.min(ax*MQ.k,1.6),ld=Math.min(az*MQ.k,1.12);
+  MQ.lawn.scale.set(lw,LAWN_T,ld);MQ.lawnTex.repeat.set(lw/MQ.k/5,ld/MQ.k/5);
+  MQ.lawn.position.set(MQ.base.x,MQ.base.y-LAWN_T/2-0.0005,MQ.base.z);MQ.lawn.rotation.set(0,MQ.rot,0);MQ.lawn.visible=true;MQ.lawn.updateMatrixWorld(true);}
+function placeMaq(){maqLawn();const c=new THREE.Vector3(S.center.x,S.bbox.min.y,S.center.z).multiplyScalar(MQ.k).applyAxisAngle(up,MQ.rot);
   for(const o of [modelRoot,fx]){o.scale.setScalar(MQ.k);o.rotation.set(0,MQ.rot,0);o.position.copy(MQ.base).sub(c);o.updateMatrixWorld(true);}
   setMaqLevel(MQ.lv);renderer.shadowMap.needsUpdate=true;dirty();}
 // corte do nível: logo abaixo do forro (mostra as paredes na altura toda, sem o forro e o que vem acima); cobertura mostra tudo
@@ -997,13 +1033,14 @@ function maqTeleport(p){const lp=modelRoot.worldToLocal(p.clone());camera.getWor
 // visão de quem está em pé ou sentado logo em frente à maquete (mesa a ~80 cm)
 function maqPose(p){MQ.pose=p;const eye=p==='sentado'?1.15:1.62;
   if(S.inXR){const fl=MQ.fl??rig.position.y;rig.position.y=fl-(p==='sentado'?0.45:0);hud(p==='sentado'?'Visão sentado':'Visão em pé');}
-  else{const dz=p==='sentado'?1.05:1.2;controls.target.set(MQ.base.x,MQ.base.y+0.18,MQ.base.z-0.35);camera.position.set(MQ.base.x,eye,MQ.base.z+dz);controls.update();}
+  else{const dz=p==='sentado'?1.3:1.45;controls.target.set(MQ.base.x,MQ.base.y+0.18,MQ.base.z-0.35);camera.position.set(MQ.base.x,eye,MQ.base.z+dz);controls.update();}
   if(mq.mesh.visible)redraw(mq);dirty();}
 function setMaquete(on){if(on===MQ.on)return;
   if(on){if(UI.lobby)setLobby(false);MQ.on=true;MQ.levels=detectLevels();MQ.lv=null;MQ.rot=0;
-    const sz=S.bbox.getSize(new THREE.Vector3());MQ.k=1.2/Math.max(sz.x,sz.z,0.5);camera.getWorldPosition(_p);
-    const fl=S.inXR?rig.position.y:0;let yaw=0;if(S.inXR){_e.setFromQuaternion(camera.getWorldQuaternion(_q),'YXZ');yaw=_e.y;MQ.base.set(_p.x-Math.sin(yaw)*0.8,fl+TH,_p.z-Math.cos(yaw)*0.8);MQ.fl=fl;}else MQ.base.set(0,TH,0);
-    if(!MQ.room){MQ.room=buildShowroom();scene.add(MQ.room);}MQ.room.visible=true;MQ.room.position.set(MQ.base.x,fl,MQ.base.z);MQ.room.rotation.set(0,yaw,0);MQ.yaw=yaw;
+    const sz=S.bbox.getSize(new THREE.Vector3());MQ.k=0.95/Math.max(sz.x,sz.z,0.5);camera.getWorldPosition(_p);
+    const fl=S.inXR?rig.position.y:0;let yaw=0;if(S.inXR){_e.setFromQuaternion(camera.getWorldQuaternion(_q),'YXZ');yaw=_e.y;MQ.base.set(_p.x-Math.sin(yaw)*1.05,fl+TH+LAWN_T,_p.z-Math.cos(yaw)*1.05);MQ.fl=fl;}else MQ.base.set(0,TH+LAWN_T,0);
+    if(!MQ.room){MQ.room=buildShowroom();scene.add(MQ.room);}MQ.room.visible=true;MQ.room.position.set(MQ.base.x,fl,MQ.base.z);MQ.room.rotation.set(0,yaw,0);MQ.yaw=yaw;MQ.room.updateMatrixWorld(true);
+    dockOnTable(true);dockTable.position.copy(MQ.room.localToWorld(new THREE.Vector3(0,TH+0.0015,MQ.slot)));dockTable.rotation.set(0,yaw,0);dockTable.updateMatrixWorld(true);
     if(MQ.ped)MQ.ped.visible=false;lobbyFloor.visible=lobbySky.visible=false;sky.visible=ground.visible=false;scene.fog=null;scene.background=new THREE.Color('#2a2a2c');reticle.visible=false;clearHL();
     // luz de vitrine sobre a mesa (sombra da maquete no mármore)
     sun.position.set(MQ.base.x+1.2,MQ.base.y+3.2,MQ.base.z+0.8);sun.target.position.copy(MQ.base);sun.target.updateMatrixWorld();{const c=sun.shadow.camera;c.left=c.bottom=-1.6;c.right=c.top=1.6;c.near=0.5;c.far=8;c.updateProjectionMatrix();}sun.intensity=1.8;sun.color.set('#fff3e4');hemi.intensity=1.05;hemi.color.set('#ffffff');hemi.groundColor.set('#5a4636');
@@ -1011,11 +1048,11 @@ function setMaquete(on){if(on===MQ.on)return;
     if(!S.inXR){MQ.saveCtl=[controls.minDistance,controls.maxDistance];controls.minDistance=0.3;controls.maxDistance=8;if(S.mode==='walk')setMode('orbit');controls.enabled=true;
       maqPose(MQ.pose||'pe');}
     else hud('Maquete: escolha o nível no painel à esquerda');
-    if(!UI.group.visible)showMenu(true,false);mq.mesh.visible=true;panel.mesh.visible=false;redraw(mq);}
+    if(!UI.group.visible)showMenu(true,false);panel.mesh.visible=false;mqPanelPlace();}
   else{MQ.on=false;for(const o of [modelRoot,fx]){o.scale.setScalar(1);o.rotation.set(0,0,0);o.position.set(0,0,0);o.updateMatrixWorld(true);}
     if(S.inXR&&MQ.pose==='sentado'&&MQ.fl!=null)rig.position.y=MQ.fl;
-    if(MQ.room)MQ.room.visible=false;hemi.color.set('#dfe9f5');hemi.groundColor.set('#6b6650');setSun(S.hour);lobbyFloor.visible=lobbySky.visible=false;lobbyFloor.position.y=0;sky.visible=$('skyOn').checked;ground.visible=$('groundOn').checked;scene.fog=projFog;scene.background=projBg;
-    MQ.clip=null;setModelClip(null);renderer.clippingPlanes=[];$('cutOn').dispatchEvent(new Event('change'));mq.mesh.visible=false;updatePickables();renderer.shadowMap.needsUpdate=true;
+    dockOnTable(false);if(MQ.lawn)MQ.lawn.visible=false;if(MQ.room)MQ.room.visible=false;hemi.color.set('#dfe9f5');hemi.groundColor.set('#6b6650');setSun(S.hour);lobbyFloor.visible=lobbySky.visible=false;lobbyFloor.position.y=0;sky.visible=$('skyOn').checked;ground.visible=$('groundOn').checked;scene.fog=projFog;scene.background=projBg;
+    MQ.clip=null;setModelClip(null);renderer.clippingPlanes=[];$('cutOn').dispatchEvent(new Event('change'));mq.mesh.visible=false;mqHolder.visible=false;MQ.pOpen=false;MQ.pa=null;updatePickables();renderer.shadowMap.needsUpdate=true;
     if(!S.inXR){if(MQ.saveCtl){controls.minDistance=MQ.saveCtl[0];controls.maxDistance=MQ.saveCtl[1];}goHome();}else hud('Modelo: '+S.name);dirty();}
   redrawDock();}
 const mq=uiSurface('mq',600,780,0.5,0.65,0.85,0.2,-0.12,(s,x)=>{const add=(id,X,Y,W,H,act)=>s.regions.push({id,x:X,y:Y,w:W,h:H,act});
@@ -1029,21 +1066,32 @@ const mq=uiSurface('mq',600,780,0.5,0.65,0.85,0.2,-0.12,(s,x)=>{const add=(id,X,
   btn('pe','Em pé',24,584,270,54,()=>maqPose('pe'),(MQ.pose||'pe')==='pe');btn('sent','Sentado',306,584,270,54,()=>maqPose('sentado'),MQ.pose==='sentado');
   btn('rot','Girar 45°',24,650,170,60,()=>{MQ.rot+=Math.PI/4;placeMaq();});btn('zin','Maior',204,650,120,60,()=>{MQ.k*=1.25;placeMaq();});btn('zout','Menor',334,650,120,60,()=>{MQ.k/=1.25;placeMaq();});
   btn('pgn',pages>1?'›':'—',464,650,112,60,()=>{if(pages>1){MQ.pg=(MQ.pg+1)%pages;redraw(mq);}});
-  btn('sair','Sair da maquete',24,718,552,50,()=>setMaquete(false));},0.012,-0.78);
+  btn('sair','Imersão no projeto',24,718,552,50,()=>maqImmerse());},0.012,-0.78);
 mq.mesh.visible=false;
+const mqHolder=new THREE.Group();mqHolder.visible=false;scene.add(mqHolder);const mqClip=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+const MQP={z:-0.57,gap:0.3,tilt:0.12};
+function mqPanelInit(){if(mq.flat)return;mq.flat=true;Object.assign(mq,{R:-1e-4,tilt:MQP.tilt,y:0,ang:0,depth:0.012});buildSurf(mq,false);mqHolder.add(mq.mesh);
+  mq.mesh.traverse(o=>{if(!o.isMesh)return;if(o.material===rimMat)o.material=rimMat.clone();o.material.clippingPlanes=[mqClip];o.material.needsUpdate=true;});}
+// posição do painel na mesa (chamada ao entrar na sala): fica escondido dentro do tampo até o botão ser apertado
+function mqPanelPlace(){mqPanelInit();const top=MQ.base.y-LAWN_T;mqHolder.position.copy(MQ.room.localToWorld(new THREE.Vector3(0,0,MQP.z)));mqHolder.position.y=top;mqHolder.rotation.set(0,MQ.yaw||0,0);mqHolder.visible=true;
+  mqClip.constant=-(top+0.001);renderer.localClippingEnabled=true;MQ.pOpen=false;MQ.pp=0;MQ.pa=null;mqPanelPose();mq.mesh.visible=false;}
+function mqPanelPose(){const e=MQ.pp*MQ.pp*(3-2*MQ.pp),H=mq.h,up=MQP.gap+H/2,down=-H/2-0.02;mq.mesh.position.set(0,down+(up-down)*e,0);mq.mesh.updateMatrixWorld(true);}
+function mqPanelShow(on){if(!MQ.on)return;MQ.pOpen=on;if(on){mq.mesh.visible=true;redraw(mq);}MQ.pa={from:MQ.pp,to:on?1:0,t0:performance.now(),dur:650};}
+function mqPanelTick(){const a=MQ.pa;if(!a)return;const t=Math.min(1,(performance.now()-a.t0)/a.dur);MQ.pp=a.from+(a.to-a.from)*t;mqPanelPose();if(t>=1){MQ.pa=null;if(!MQ.pOpen)mq.mesh.visible=false;}}
 // nome do botão: uma peça da própria barra (mesmo tipo de superfície), logo acima do botão apontado
 const TIPV=DH/2+0.03,tip=uiSurface('tip',640,96,0.26,0.039,DR+TIPV*Math.sin(DT),0.45,DY+TIPV*Math.cos(DT),(s,x)=>{if(!s.text)return;x.font='600 40px Inter,sans-serif';const w=Math.min(620,x.measureText(s.text).width+48);rr(x,(640-w)/2,8,w,80,40,'#1d2228');txt(x,s.text,320,50,'600 40px Inter,sans-serif','#ffffff','center');},0);
 UI.items.splice(UI.items.indexOf(tip.face),1);tip.mesh.visible=false;
 function showTip(s,r){if(!r||!r.tip||!DK.includes(s)){tip.mesh.visible=false;return;}if(tip.text!==r.tip){tip.text=r.tip;redraw(tip);}
-  tip.mesh.rotation.y=-((r.x+r.w/2)/s.cw-0.5)*s.w/s.R-s.ang;tip.mesh.visible=true;}
+  if(s.R<0){tip.mesh.position.x=((r.x+r.w/2)/s.cw-0.5)*s.w+s.ang;tip.mesh.rotation.y=0;}else tip.mesh.rotation.y=-((r.x+r.w/2)/s.cw-0.5)*s.w/s.R-s.ang;tip.mesh.visible=true;}
 function surfRegion(h){const s=h.object.userData.surf;if(!s||!h.uv)return{s,r:null};const px=h.uv.x*s.cw,py=(1-h.uv.y)*s.ch;return{s,r:s.regions.find(r=>px>=r.x&&px<=r.x+r.w&&py>=r.y&&py<=r.y+r.h)||null};}
 function uiHit(o,d){UI.ray.set(o,d);UI.ray.far=10;const hs=UI.ray.intersectObjects(UI.items.filter(m=>m.visible&&visibleDeep(m)),false);if(!hs.length)return null;const u=surfRegion(hs[0]);u.dist=hs[0].distance;
   if(!u.r){const px=hs[0].uv.x*u.s.cw,py=(1-hs[0].uv.y)*u.s.ch,a=u.s.x.getImageData(Math.max(0,Math.min(u.s.cw-1,px|0)),Math.max(0,Math.min(u.s.ch-1,py|0)),1,1).data[3];if(a<20)return null;}return u;}
 function setHover(u){const n=u&&u.r?{s:u.s,id:u.r.id}:null;const o=UI.hover;if((o&&o.s)===(n&&n.s)&&(o&&o.id)===(n&&n.id))return false;UI.hover=n;if(o)redraw(o.s);if(n&&(!o||o.s!==n.s))redraw(n.s);showTip(n&&n.s,u&&u.r);return true;}
 
 function uiAct(r){if(!r)return;if(r.act){r.act();redrawDock();return;}const id=r.id;
-  if(id==='inicio'){setLobby(true);return;}
-  if(id==='maquete'){try{setMaquete(!MQ.on);}catch(e){console.error(e);MQ.on=false;status('Não foi possível abrir a maquete: '+e.message,true,15000);}return;}
+  if(id==='painel'){goRoom();mqPanelShow(!MQ.pOpen);redrawDock();return;}
+  if(id==='inicio'){goRoom();openView('todos');redrawDock();return;}
+  if(id==='maquete'){try{if(MQ.on)maqImmerse();else goRoom();}catch(e){console.error(e);status('Não foi possível trocar de vista: '+e.message,true,15000);}redrawDock();return;}
   if(VIEW_OF[id]){openView(VIEW_OF[id]);}
   else if(id==='navegar'){if(UI.lobby)setLobby(false);if(S.inXR){S.vrMode=0;hud('');}else setMode(S.mode==='walk'?'orbit':'walk');}
   else if(MODE_OF[id]!=null){if(UI.lobby)setLobby(false);if(S.inXR){S.vrMode=MODE_OF[id];hud('');}else setMode(S.mode===DESK_OF[id]?'orbit':DESK_OF[id]);panel.mesh.visible=false;}
@@ -1058,9 +1106,16 @@ const _q=new THREE.Quaternion(),_e=new THREE.Euler(),_p=new THREE.Vector3(),_b=n
 function placeUI(){camera.getWorldPosition(_p);_e.setFromQuaternion(camera.getWorldQuaternion(_q),'YXZ');UI.group.position.copy(_p);UI.group.rotation.set(0,_e.y,0);lobbySky.position.set(_p.x,0,_p.z);}
 function followScreen(fixed){camera.getWorldPosition(_p);if(fixed)_q.setFromEuler(_e.set(0,0,0,'YXZ'));else camera.getWorldQuaternion(_q);const hh=Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect)*0.9;
   const vh=THREE.MathUtils.degToRad(camera.fov/2)*0.82,ae=dTot/2/DR+0.03,b=Math.max(0,(-DY+0.1)/Math.tan(vh)-DR,DR*Math.sin(ae)/Math.tan(hh)-DR*Math.cos(ae),1.3/Math.tan(hh)-1.85);_b.set(0,0.06,-b).applyQuaternion(_q);UI.group.position.copy(_p).add(_b);UI.group.quaternion.copy(_q);lobbySky.position.set(_p.x,0,_p.z);}
-function showMenu(on,withPanel){UI.group.visible=on;dockVis(on);mq.mesh.visible=on&&MQ.on;panel.mesh.visible=!!(on&&withPanel);tip.mesh.visible=false;UI.hover=null;
+function showMenu(on,withPanel){UI.group.visible=on;dockVis(on||dockTable.userData.on);if(!MQ.on)mq.mesh.visible=false;panel.mesh.visible=!!(on&&withPanel);tip.mesh.visible=false;UI.hover=null;
   if(on){if(S.inXR)placeUI();redrawDock();if(withPanel)redraw(panel);}}
-function openSample(){if(S.key!=='exemplo')mount(buildSample(),'exemplo','Casa exemplo');setLobby(false);}
+function openSample(){if(S.key!=='exemplo')mount(buildSample(),'exemplo','Casa exemplo');setLobby(false);goRoom();}
+// sala da maquete: é onde o app começa e para onde o botão GM volta; o projeto aberto fica na mesa
+function goRoom(){if(UI.lobby)setLobby(false);if(!MQ.on)setMaquete(true);}
+// imersão: sai da sala e entra no projeto em tamanho real, no ponto de partida do projeto
+function maqImmerse(){setMaquete(false);
+  if(S.inXR){rig.position.set(S.spawn.x,floorAt(S.spawn.x,S.spawn.z),S.spawn.z);rig.rotation.set(0,S.spawnYaw,0);XM.v=XM.w=0;showMenu(false);hud('Imersão no projeto · aperte o gatilho inferior para a barra');}
+  else{const fy=floorAt(S.spawn.x,S.spawn.z);setMode('walk');camera.position.set(S.spawn.x,fy+1.6,S.spawn.z);look.yaw=S.spawnYaw;look.pitch=-0.05;applyLook();status('Imersão no projeto. Use W A S D para andar.');}
+  dirty();}
 function setLobby(on){if(on&&MQ.on)setMaquete(false);UI.lobby=on;lobbyFloor.visible=lobbySky.visible=on;ground.visible=!on&&$('groundOn').checked;modelRoot.visible=!on;fx.visible=!on;sky.visible=!on&&$('skyOn').checked;
   scene.fog=on?lobbyFog:projFog;scene.background=on?lobbyBg:projBg;reticle.visible=false;clearHL();updatePickables();view.classList.add('lobby');
   if(on){if(S.inXR){rig.position.set(0,0,0);rig.rotation.set(0,0,0);UI.place=3;}else{controls.enabled=false;camera.position.set(0,1.6,0);look.yaw=0;look.pitch=-0.04;applyLook();}
@@ -1069,10 +1124,10 @@ function setLobby(on){if(on&&MQ.on)setMaquete(false);UI.lobby=on;lobbyFloor.visi
     else{if(S.mode==='walk')setMode('orbit');controls.enabled=true;goHome();}}
   dirty();}
 camera.fov=70;camera.updateProjectionMatrix();
-setInterval(()=>{if(UI.group.visible&&dock.mesh.visible)redraw(dockClk);},20000);
+setInterval(()=>{if((UI.group.visible||dockTable.userData.on)&&dock.mesh.visible)redraw(dockClk);},20000);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(UI.group.visible){redrawDock();if(panel.mesh.visible)redraw(panel);}});
 function xrUI(){let hov=null;
-  for(const c of ctrls){c.userData.ui=null;if(!c.userData.hand||!UI.group.visible)continue;tmpM.identity().extractRotation(c.matrixWorld);o3.setFromMatrixPosition(c.matrixWorld);d3.set(0,0,-1).applyMatrix4(tmpM);
+  for(const c of ctrls){c.userData.ui=null;if(!c.userData.hand||!(UI.group.visible||dockTable.userData.on))continue;tmpM.identity().extractRotation(c.matrixWorld);o3.setFromMatrixPosition(c.matrixWorld);d3.set(0,0,-1).applyMatrix4(tmpM);
     const u=uiHit(o3.clone(),d3.clone());if(u){c.userData.ui=u;c.userData.line.scale.z=u.dist;c.userData.line.material.color.set('#ffffff');if(u.r&&!hov){hov=u;hov.c=c;}}}
   if(setHover(hov)&&hov&&hov.c.userData.src){try{hov.c.userData.src.gamepad.hapticActuators[0].pulse(0.25,18);}catch(_){}}}
 
@@ -1094,6 +1149,7 @@ function onResize(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h||rend
 new ResizeObserver(onResize).observe(view);onResize();
 const clock=new THREE.Clock();
 renderer.setAnimationLoop(()=>{
+  if(MQ.pa)mqPanelTick();
   const dt=Math.min(0.05,clock.getDelta());
   if(renderer.xr.isPresenting){if(UI.place>0&&--UI.place===0)placeUI();xrInput(dt);}
   else if(UI.group.visible)followScreen(UI.lobby); // na tela inicial a janela e a barra ficam paradas: arraste para olhar em volta
@@ -1102,7 +1158,7 @@ renderer.setAnimationLoop(()=>{
   else if(S.mode==='walk')walk(dt);
   else controls.update();
   renderer.render(scene,camera);
-  if(UI.group.visible){const cp=renderer.clippingPlanes;renderer.clippingPlanes=[];renderer.autoClear=false;renderer.clearDepth();renderer.render(uiScene,camera);renderer.autoClear=true;renderer.clippingPlanes=cp;}
+  if(UI.group.visible||dockTable.userData.on){const cp=renderer.clippingPlanes;renderer.clippingPlanes=[];renderer.autoClear=false;renderer.clearDepth();renderer.render(uiScene,camera);renderer.autoClear=true;renderer.clippingPlanes=cp;}
 });
 
 // ---------- modelo de exemplo
@@ -1151,7 +1207,7 @@ function buildSample(){
 }
 
 mount(buildSample(),'exemplo','Casa exemplo');
-setSun(10);setLobby(true);$('homeBtn').addEventListener('click',()=>setLobby(true));
+setSun(10);setLobby(false);goRoom();$('homeBtn').addEventListener('click',()=>{goRoom();openView('todos');});
 $('load').classList.add('off');window.__gmReady=true;
 const qp=new URLSearchParams(location.search).get('modelo');if(qp)openUrl(qp);
 // lista de modelos hospedados junto do app (modelos/lista.json)
