@@ -78,15 +78,25 @@ jobs:
         working-directory: quest
         run: |
           mkdir -p app
-          jq --argjson c "${{ github.run_number }}" '.appVersionCode=$c | .appVersionName=("1.0."+($c|tostring))' twa-manifest.json > app/twa-manifest.json
+          jq --argjson c "${{ github.run_number }}" '.appVersionCode=$c | .appVersionName=("1.0."+($c|tostring)) | .appVersion=("1.0."+($c|tostring))' twa-manifest.json > app/twa-manifest.json
           cd app
           yes | bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json
+          V="1.0.${{ github.run_number }}"
+          grep -n "versionName\|versionCode" app/build.gradle || true
+          if ! grep -q "versionName" app/build.gradle; then
+            sed -i "s/^\(\s*\)versionCode \(.*\)$/\1versionCode \2\n\1versionName \"$V\"/" app/build.gradle
+          fi
+          sed -i "s/versionName .*/versionName \"$V\"/" app/build.gradle
+          grep -n "versionName\|versionCode" app/build.gradle
 
       - name: Compilar e assinar o APK
         working-directory: quest/app
         run: |
           yes | bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json
           cp app-release-signed.apk GM-XR-Quest.apk
+          AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt | tail -1)
+          $AAPT dump badging GM-XR-Quest.apk | head -3
+          $AAPT dump badging GM-XR-Quest.apk | grep -q "versionName='1.0" || { echo "::error::APK sem versionName"; exit 1; }
 
       - name: Guardar o APK (artefato)
         uses: actions/upload-artifact@v4
