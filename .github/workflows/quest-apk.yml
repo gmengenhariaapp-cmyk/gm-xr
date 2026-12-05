@@ -1,0 +1,68 @@
+name: Gerar APK do Quest (GM XR)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['quest/**', '.github/workflows/quest-apk.yml']
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar Bubblewrap da Meta
+        run: npm install --global @meta-quest/bubblewrap-cli
+
+      - name: Configurar JDK e Android SDK para o Bubblewrap
+        run: |
+          mkdir -p ~/.bubblewrap
+          echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
+          cat ~/.bubblewrap/config.json
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Gerar icone PNG a partir do icon.svg
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y librsvg2-bin
+          mkdir -p quest/www
+          rsvg-convert -w 512 -h 512 icon.svg -o quest/www/icon-512.png
+          cd quest/www && nohup python3 -m http.server 8000 > /dev/null 2>&1 &
+          sleep 2 && curl -sI http://localhost:8000/icon-512.png | head -1
+
+      - name: Recuperar a chave de assinatura
+        run: |
+          test -n "${{ secrets.KEYSTORE_B64 }}" || { echo "Falta o segredo KEYSTORE_B64"; exit 1; }
+          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > quest/gmxr-quest.keystore
+
+      - name: Gerar projeto Android
+        working-directory: quest
+        run: |
+          mkdir -p app && cp twa-manifest.json app/
+          cd app
+          yes | bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json
+
+      - name: Compilar e assinar o APK
+        working-directory: quest/app
+        run: yes | bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json
+
+      - name: Publicar o APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GM-XR-Quest-apk
+          path: |
+            quest/app/app-release-signed.apk
+          if-no-files-found: error
