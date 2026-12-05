@@ -962,9 +962,7 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
   // ---------- móveis reais (modelos 3D com materiais de verdade, carregados da internet):
   // sofá de veludo e poltrona Sheen (Wayfair, Khronos glTF Sample Assets, CC BY 4.0); pufe, poltronas e plantas (Poly Haven, CC0)
   const PH=n=>`https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/${n}/${n}_1k.gltf`,KH=n=>`https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@main/Models/${n}/glTF-Binary/${n}.glb`;
-  [[KH('GlamVelvetSofa'),0,-1.25,0,2.3],[PH('Ottoman_01'),-1.75,-1.05,0.2,0.85],[PH('modern_arm_chair_01'),1.7,0.05,-1.35,0.8],[PH('mid_century_lounge_chair'),-1.75,0.45,1.2,0.85],
-   [KH('GlamVelvetSofa'),-0.3,-6.2,0,2.3],[KH('SheenChair'),1.7,-5.0,-1.2,0.8],[KH('SheenChair'),-2.2,-5.0,1.2,0.8],[PH('side_table_01'),1.15,-1.6,0,0.5],
-   [PH('potted_plant_02'),-0.9,-7.6,0,0,{h:1.0}],[PH('potted_plant_04'),2.4,-2.9,0,0,{h:0.55}],[PH('potted_plant_01'),-2.2,-2.4,0,0,{h:1.5}],
+  [[PH('potted_plant_02'),-0.9,-7.6,0,0,{h:1.0}],[PH('potted_plant_04'),2.4,-2.9,0,0,{h:0.55}],[PH('potted_plant_01'),-2.2,-2.4,0,0,{h:1.5}],
    // plantas grandes em vaso (substituem as palmeiras desenhadas)
    [PH('potted_plant_01'),-2.9,1.2,0.6,0,{h:1.75}],[PH('potted_plant_01'),3.2,1.6,2.1,0,{h:1.8}],[PH('potted_plant_01'),-2.8,-7.2,1.3,0,{h:1.65}],[PH('potted_plant_01'),2.9,-8.2,-0.7,0,{h:1.7}],[PH('potted_plant_02'),-5.5,-2,0.4,0,{h:1.1}],
    // estantes metálicas em escala real (1,10 m x 2,14 m)
@@ -985,6 +983,23 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
     [2.2,1,-0.15,'book_encyclopedia_set_01',{w:0.42}],[2.2,1,0.33,'potted_plant_04',{h:0.26}],
     [2.2,0,0,'brass_pot_01',{h:0.28}]
    ].forEach(([sx,lv,dx,n,op,ry=0])=>placeAsset(G,PH(n),sx+dx,zs+0.02,ry,op.w||0,{h:op.h,y:L[lv]}));}
+  // ---------- móveis minimalistas sob medida: linho off-white e cinza, madeira clara, metal preto
+  {const linho=M({map:fabricT('#ebe7e0'),roughness:0.96}),cinza=M({map:fabricT('#a9a6a1'),roughness:0.96}),grafite=M({map:fabricT('#6f6c68'),roughness:0.96}),
+     madeira=M({color:'#c9a67c',roughness:0.55}),preto=M({color:'#1b1c1e',roughness:0.4,metalness:0.6});
+   const piece=(x,z,ry,build)=>{const g=new THREE.Group();const a=(geo,m,px,py,pz,rx=0)=>{const me=new THREE.Mesh(geo,m);me.position.set(px,py,pz);me.rotation.x=rx;me.castShadow=me.receiveShadow=true;g.add(me);return me;};build(a);g.position.set(x,0,z);g.rotation.y=ry;G.add(g);return g;};
+   const sofa=(x,z,ry,len,tec,alm)=>piece(x,z,ry,a=>{a(new THREE.BoxGeometry(len-0.2,0.08,0.8),madeira,0,0.04,0.02);a(rb(len,0.3,0.95,0.04),tec,0,0.23,0);
+     const n=len>2.4?3:2;for(let i=0;i<n;i++)a(rb(len/n-0.03-0.4/n,0.15,0.74,0.06),tec,-len/2+0.2+(i+0.5)*(len-0.4)/n,0.45,0.08);
+     a(rb(len,0.46,0.22,0.06),tec,0,0.6,-0.365);[-1,1].forEach(k=>a(rb(0.2,0.5,0.95,0.06),tec,k*(len/2-0.1),0.33,0));
+     a(rb(0.46,0.42,0.13,0.06),alm,-len/2+0.55,0.68,-0.2,-0.2);a(rb(0.46,0.42,0.13,0.06),alm,len/2-0.55,0.68,-0.2,-0.2);});
+   const poltrona=(x,z,ry,tec)=>piece(x,z,ry,a=>{[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([i,j])=>a(new THREE.BoxGeometry(0.03,0.3,0.03),preto,i*0.34,0.15,j*0.34));
+     a(new THREE.BoxGeometry(0.76,0.04,0.76),madeira,0,0.32,0);a(rb(0.74,0.16,0.72,0.06),tec,0,0.42,0.02);a(rb(0.74,0.5,0.16,0.06),tec,0,0.68,-0.32,-0.18);
+     [-1,1].forEach(k=>a(new THREE.BoxGeometry(0.06,0.04,0.7),madeira,k*0.38,0.56,0));});
+   const lateral=(x,z,h=0.5)=>piece(x,z,0,a=>{a(new THREE.CylinderGeometry(0.26,0.26,0.03,40),madeira,0,h,0);a(new THREE.CylinderGeometry(0.02,0.02,h-0.02,12),preto,0,h/2,0);a(new THREE.CylinderGeometry(0.17,0.17,0.015,32),preto,0,0.008,0);});
+   sofa(0,-1.4,0,2.8,linho,cinza);poltrona(-1.75,0.25,1.15,cinza);poltrona(1.75,0.25,-1.15,cinza);
+   lateral(1.75,-1.35);lateral(-1.75,-1.35);piece(-1.25,0.95,0,a=>a(new THREE.CylinderGeometry(0.3,0.3,0.4,40),linho,0,0.2,0));
+   sofa(-0.3,-6.25,0,2.6,cinza,linho);poltrona(1.6,-4.95,-1.0,linho);poltrona(-2.2,-4.95,1.0,linho);
+   piece(-0.3,-5.15,0,a=>{a(rb(1.3,0.06,0.7,0.02),madeira,0,0.36,0);[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([i,j])=>a(new THREE.BoxGeometry(0.03,0.33,0.03),preto,i*0.6,0.165,j*0.3));});
+   lateral(1.15,-6.3);}
   // ---------- luminária de arco
   {const curve=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,0.05,0),new THREE.Vector3(0,2.6,0),new THREE.Vector3(-1.3,2.05,0));add(new THREE.TubeGeometry(curve,40,0.012,8),M({color:'#f2f2f0',roughness:0.3,metalness:0.4}),3.0,0,-1.6,0.4);
     add(new THREE.CylinderGeometry(0.18,0.2,0.03,32),M({color:'#f2f2f0'}),3.0,0.015,-1.6);
