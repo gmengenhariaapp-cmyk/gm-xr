@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths: ['quest/**', '.github/workflows/quest-apk.yml']
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -32,9 +35,7 @@ jobs:
         run: |
           mkdir -p ~/.bubblewrap
           echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
-          cat ~/.bubblewrap/config.json
           [ -e "$ANDROID_HOME/tools" ] || sudo ln -s "$ANDROID_HOME/cmdline-tools/latest" "$ANDROID_HOME/tools"
-          ls "$ANDROID_HOME" "$ANDROID_HOME/tools/bin" | head -40
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Gerar icone PNG a partir do icon.svg
@@ -51,27 +52,40 @@ jobs:
         run: |
           if [ -n "$KS_B64" ]; then
             echo "$KS_B64" | base64 -d > quest/gmxr-quest.keystore
+            echo "OFICIAL=1" >> $GITHUB_ENV
             echo "Usando a chave oficial do GM XR"
           else
             echo "::warning::Segredo KEYSTORE_B64 ausente: gerando APK de TESTE com chave temporaria (nao enviar a loja)"
             keytool -genkeypair -keystore quest/gmxr-quest.keystore -storetype PKCS12 -alias gmxr -keyalg RSA -keysize 2048 -validity 365 -storepass temporaria -keypass temporaria -dname "CN=Teste"
+            echo "OFICIAL=0" >> $GITHUB_ENV
           fi
 
       - name: Gerar projeto Android
         working-directory: quest
         run: |
-          mkdir -p app && cp twa-manifest.json app/
+          mkdir -p app
+          jq --argjson c "${{ github.run_number }}" '.appVersionCode=$c | .appVersionName=("1.0."+($c|tostring))' twa-manifest.json > app/twa-manifest.json
           cd app
           yes | bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json
 
       - name: Compilar e assinar o APK
         working-directory: quest/app
-        run: yes | bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json
+        run: |
+          yes | bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json
+          cp app-release-signed.apk GM-XR-Quest.apk
 
-      - name: Publicar o APK
+      - name: Guardar o APK (artefato)
         uses: actions/upload-artifact@v4
         with:
           name: GM-XR-Quest-apk
-          path: |
-            quest/app/app-release-signed.apk
+          path: quest/app/GM-XR-Quest.apk
           if-no-files-found: error
+
+      - name: Publicar o APK oficial em Releases
+        if: env.OFICIAL == '1'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: quest-v${{ github.run_number }}
+          name: GM XR para Quest - versao 1.0.${{ github.run_number }}
+          files: quest/app/GM-XR-Quest.apk
+          make_latest: true
