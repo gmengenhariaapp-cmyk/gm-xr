@@ -29,10 +29,10 @@
   "enableSiteSettingsShortcut": false,
   "isChromeOSOnly": false,
   "isMetaQuest": true,
-  "horizonOSAppMode": "2D",
+  "horizonOSAppMode": "immersive",
   "fullScopeUrl": "https://gmengenhariaapp-cmyk.github.io/gm-xr/",
   "minSdkVersion": 23,
-  "fingerprints": [],
+  "fingerprints": [{ "name": "gmxr", "value": "49:A6:69:D0:2C:C3:20:44:DC:A3:6F:E1:3D:B7:74:83:89:57:C2:E1:29:5A:B2:3B:B8:65:CA:31:64:7B:DB:8C" }],
   "additionalTrustedOrigins": [],
   "retainedBundles": []
 }
