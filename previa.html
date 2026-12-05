@@ -1014,16 +1014,18 @@ function maqLawn(){if(!MQ.lawn){MQ.lawnTex=grassTex.clone();MQ.lawnTex.needsUpda
     MQ.lawn=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),[side,side,top,side,side,side]);MQ.lawn.receiveShadow=true;MQ.lawn.castShadow=true;scene.add(MQ.lawn);}
   const sz=S.bbox.getSize(new THREE.Vector3()),mg=Math.max(sz.x,sz.z)*0.12+1.5,ax=sz.x+2*mg,az=sz.z+2*mg,lw=Math.min(ax*MQ.k,1.6),ld=Math.min(az*MQ.k,1.12);
   MQ.lawn.scale.set(lw,LAWN_T,ld);MQ.lawnTex.repeat.set(lw/MQ.k/5,ld/MQ.k/5);
-  MQ.lawn.position.set(MQ.base.x,MQ.base.y-LAWN_T/2-0.0005,MQ.base.z);MQ.lawn.rotation.set(0,MQ.rot,0);MQ.lawn.visible=true;MQ.lawn.updateMatrixWorld(true);}
-function placeMaq(){maqLawn();const c=new THREE.Vector3(S.center.x,S.bbox.min.y,S.center.z).multiplyScalar(MQ.k).applyAxisAngle(up,MQ.rot);
-  for(const o of [modelRoot,fx]){o.scale.setScalar(MQ.k);o.rotation.set(0,MQ.rot,0);o.position.copy(MQ.base).sub(c);o.updateMatrixWorld(true);}
+  MQ.lawn.position.set(MQ.base.x,MQ.base.y-LAWN_T/2-0.0005,MQ.base.z);MQ.lawn.rotation.set(0,maqRot(),0);MQ.lawn.visible=true;MQ.lawn.updateMatrixWorld(true);}
+// a maquete gira junto com a mesa (no óculos a sala é posta de frente para você) mais o giro escolhido no botão Girar 45°
+const maqRot=()=>MQ.rot+(MQ.yaw||0);
+function placeMaq(){maqLawn();const c=new THREE.Vector3(S.center.x,S.bbox.min.y,S.center.z).multiplyScalar(MQ.k).applyAxisAngle(up,maqRot());
+  for(const o of [modelRoot,fx]){o.scale.setScalar(MQ.k);o.rotation.set(0,maqRot(),0);o.position.copy(MQ.base).sub(c);o.updateMatrixWorld(true);}
   setMaqLevel(MQ.lv);renderer.shadowMap.needsUpdate=true;dirty();}
 // corte do nível: logo abaixo do forro (mostra as paredes na altura toda, sem o forro e o que vem acima); cobertura mostra tudo
 // o corte vale só para a maquete (o showroom em volta não é cortado)
 function setModelClip(pl){renderer.localClippingEnabled=true;const set=o=>{if(!o.material)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{m.clippingPlanes=pl;m.needsUpdate=true;});};modelRoot.traverse(set);fx.traverse(set);}
 function setMaqLevel(i){MQ.lv=i;const l=MQ.levels[i];renderer.clippingPlanes=[];if(i==null||!l||l.cob){MQ.clip=null;setModelClip(null);}else{const cy=l.forro!=null?l.forro-0.03:l.y+1.2;MQ.plane.constant=MQ.base.y+(cy-S.bbox.min.y)*MQ.k;MQ.clip=MQ.plane;setModelClip([MQ.plane]);}if(mq.mesh.visible)redraw(mq);dirty();}
 // tocar num ponto da maquete leva você para esse lugar no projeto em tamanho real (piso mais próximo abaixo do ponto)
-function maqTeleport(p){const lp=modelRoot.worldToLocal(p.clone());camera.getWorldDirection(_b);const yawView=Math.atan2(-_b.x,-_b.z)-MQ.rot;
+function maqTeleport(p){const lp=modelRoot.worldToLocal(p.clone());camera.getWorldDirection(_b);const yawView=Math.atan2(-_b.x,-_b.z)-maqRot();
   setMaquete(false);const fy=floorAt(lp.x,lp.z,lp.y+0.3);
   if(S.inXR){let hp=camera.getWorldPosition(new THREE.Vector3());_e.setFromQuaternion(camera.getWorldQuaternion(_q),'YXZ');const d=yawView-_e.y;
     rig.position.sub(hp).applyAxisAngle(up,d).add(hp);rig.rotateY(d);rig.updateMatrixWorld(true);hp=camera.getWorldPosition(new THREE.Vector3());
