@@ -13,8 +13,6 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     env:
-      BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'temporaria' }}
-      BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'temporaria' }}
       CI: 'true'
     steps:
       - uses: actions/checkout@v4
@@ -49,14 +47,30 @@ jobs:
       - name: Recuperar a chave de assinatura
         env:
           KS_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
+          OK=0
           if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > quest/gmxr-quest.keystore
-            echo "OFICIAL=1" >> $GITHUB_ENV
-            echo "Usando a chave oficial do GM XR"
-          else
-            echo "::warning::Segredo KEYSTORE_B64 ausente: gerando APK de TESTE com chave temporaria (nao enviar a loja)"
+            printf '%s' "$KS_B64" | tr -dc 'A-Za-z0-9+/=' | base64 -d > quest/gmxr-quest.keystore || true
+            PW=$(printf '%s' "$KS_PW" | tr -dc 'A-Za-z0-9')
+            echo "Senha recebida: ${#PW} caracteres validos"
+            if keytool -list -keystore quest/gmxr-quest.keystore -storepass "$PW" > /dev/null 2>&1; then
+              OK=1
+              echo "::add-mask::$PW"
+              echo "BUBBLEWRAP_KEYSTORE_PASSWORD=$PW" >> $GITHUB_ENV
+              echo "BUBBLEWRAP_KEY_PASSWORD=$PW" >> $GITHUB_ENV
+              echo "OFICIAL=1" >> $GITHUB_ENV
+              echo "Chave oficial do GM XR conferida"
+            else
+              echo "::error::A chave (KEYSTORE_B64) ou a senha (KEYSTORE_PASSWORD) nao conferem. Confira os segredos no GitHub."
+              exit 1
+            fi
+          fi
+          if [ "$OK" = 0 ]; then
+            echo "::warning::Segredos ausentes: gerando APK de TESTE com chave temporaria (nao enviar a loja)"
             keytool -genkeypair -keystore quest/gmxr-quest.keystore -storetype PKCS12 -alias gmxr -keyalg RSA -keysize 2048 -validity 365 -storepass temporaria -keypass temporaria -dname "CN=Teste"
+            echo "BUBBLEWRAP_KEYSTORE_PASSWORD=temporaria" >> $GITHUB_ENV
+            echo "BUBBLEWRAP_KEY_PASSWORD=temporaria" >> $GITHUB_ENV
             echo "OFICIAL=0" >> $GITHUB_ENV
           fi
 
