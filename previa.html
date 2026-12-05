@@ -1165,7 +1165,7 @@ renderer.setAnimationLoop(()=>{
 
 // ---------- modelo de exemplo
 function buildSample(){
-  // Casa exemplo: sobrado moderno em lote murado, com texturas fotográficas e móveis/plantas 3D reais (Poly Haven, CC0)
+  // Casa exemplo: sobrado moderno de alto padrão (volumes brancos, lâmina preta, pérgola de madeira) em lote murado, com móveis minimalistas sob medida
   const root=new THREE.Group();root.name='Casa exemplo';
   const G=n=>{const g=new THREE.Group();g.name=n;root.add(g);return g;};
   const gPar=G('Paredes'),gLaj=G('Lajes e pisos'),gJan=G('Janelas'),gPor=G('Portas'),gEsc=G('Escada'),gCob=G('Cobertura'),gFor=G('Forros'),gMob=G('Mobiliário'),gExt=G('Área externa'),gPai=G('Paisagismo'),gMur=G('Muro e portão');
@@ -1179,10 +1179,10 @@ function buildSample(){
     porc:pbr('marble_01',2.4,'#ffffff',{roughness:0.4}),lamin:pbr('laminate_floor_02',2.0),banho:pbr('floor_tiles_08',1.2,'#e9e6e1',{roughness:0.5}),
     concreto:pbr('concrete_floor_02',3),pavers:pbr('concrete_pavers_02',2.2),grama:pbr('leafy_grass',2.5,'#a6d872'),muro:pbr('beige_wall_002',2.5,'#f1ece3'),
     linho:pbr('rough_linen',0.8,'#efe9df'),tapete:pbr('rough_linen',0.5,'#a99a86'),
-    pintura:std('#f3f1ec',0.92),laje:std('#bfbbb3',0.9),forro:std('#f7f6f3',0.95),
+    pintura:std('#f3f1ec',0.92),laje:std('#f1f0ec',0.9),forro:std('#f7f6f3',0.95),
     vidro:new THREE.MeshPhysicalMaterial({color:'#c9dde8',transparent:true,opacity:0.22,roughness:0.03,metalness:0,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:1.6}),
     alu:std('#1d1f22',0.38,0.6),inox:std('#c9ccd0',0.25,1),granito:std('#1b1c1e',0.18,0.1),branco:std('#fbfbfa',0.3),louca:std('#fdfdfc',0.15,0,{envMapIntensity:1.2}),
-    tv:std('#0b0c0e',0.12,0.2),colchao:std('#f4f2ee',0.9),travess:std('#d9d2c6',0.95),madeiraClara:pbr('japanese_cedar_planks',1.2,'#d6b896')};
+    tv:std('#0b0c0e',0.12,0.2),ext:pbr('beige_wall_001',3,'#ffffff'),preto:std('#17181a',0.62),concB:pbr('concrete_floor_02',3,'#ffffff'),tecido:pbr('rough_linen',0.6,'#d3cdc4'),tecidoE:pbr('rough_linen',0.6,'#8f8a83'),lacaB:std('#f5f4f1',0.32),metalP:std('#1a1b1d',0.4,0.7),terra:std('#3a2d22',1),led:new THREE.MeshBasicMaterial({color:'#fff3dc'}),colchao:std('#f4f2ee',0.9),travess:std('#d9d2c6',0.95),madeiraClara:pbr('japanese_cedar_planks',1.2,'#d6b896')};
   // caixa com UV em metros (textura no tamanho real em todas as faces)
   function uvBox(geo,w,h,d,tile){const uv=geo.attributes.uv,dims=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];for(let f=0;f<6;f++)for(let k=0;k<4;k++){const i=f*4+k;uv.setXY(i,uv.getX(i)*dims[f][0]/tile,uv.getY(i)*dims[f][1]/tile);}uv.needsUpdate=true;return geo;}
   const tileOf=m=>Array.isArray(m)?(m.find(x=>x.userData&&x.userData.tile)||{userData:{}}).userData.tile:m.userData&&m.userData.tile;
@@ -1200,123 +1200,125 @@ function buildSample(){
         const hz=(yy)=>B(gJan,M.alu,X?o.w:T+0.02,fr,X?T+0.02:o.w,cx,yy,cz),vt=(p)=>B(gJan,M.alu,X?fr:T+0.02,o.h,X?T+0.02:fr,X?p:cx,yc,X?cz:p);
         hz(yb+o.sill+fr/2);hz(yb+o.sill+o.h-fr/2);vt(o.at-o.w/2+fr/2);vt(o.at+o.w/2-fr/2);const n=Math.max(1,Math.round(o.w/1.3));for(let i=1;i<n;i++)vt(o.at-o.w/2+o.w*i/n);
         if(o.sill>0.3)B(gJan,M.laje,X?o.w+0.04:T+0.06,0.03,X?T+0.06:o.w+0.04,cx+(X?0:outSign*0.02),yb+o.sill-0.015,cz+(X?outSign*0.02:0));}
-      else if(o.k==='door'||o.k==='pivot'){const lw=o.k==='pivot'?o.w:o.w-0.04,lt=0.045,mat=o.k==='pivot'?M.cedro:M.madeiraClara;
+      else if(o.k==='door'||o.k==='pivot'){const lw=o.k==='pivot'?o.w:o.w-0.04,lt=0.045,mat=o.mat||(o.k==='pivot'?M.cedro:M.madeiraClara);
         // folha aberta a 90° encostada no batente (dá para passar caminhando)
         const hx=X?o.at-o.w/2:cx,hz=X?cz:o.at-o.w/2,side=o.open||-outSign;
         B(gPor,mat,X?lt:lw,o.h,X?lw:lt,X?hx+lt/2:cx+side*lw/2,yc,X?cz+side*lw/2:hz+lt/2);
         B(gPor,M.alu,X?o.w:T+0.01,0.04,X?T+0.01:o.w,cx,yb+o.h+0.02,cz);}}
     piece(cur,b,0,H);}
-  // ---------- terreno 15 x 22 m: grama, calçadas e piso externo
+  const F=(m,w,h,d,x,y,z)=>B(gMob,m,w,h,d,x,y,z);
+  // móvel montado em coordenadas locais (frente para +z) e girado no lugar
+  function grp(x,y,z,ry,build){const g=new THREE.Group();g.name='Mobiliário';const add=(m,w,h,d,px,py,pz)=>{const geo=new THREE.BoxGeometry(w,h,d),t=tileOf(m);if(t)uvBox(geo,w,h,d,t);const me=new THREE.Mesh(geo,m);me.position.set(px,py,pz);me.name='Mobiliário';g.add(me);return me;};build(add);g.position.set(x,y,z);g.rotation.y=ry;gMob.add(g);return g;}
+  const legs=(add,w,d,h,t=0.03)=>[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>add(M.metalP,t,h,t,a*(w/2-t),h/2,b*(d/2-t)));
+  // ---------- terreno 15 x 22 m
   P(gExt,M.grama,-7.5,7.5,-8,14,0.012);
-  P(gExt,M.concreto,-7.25,-4.7,-2.5,14,0.022);// entrada de carro
-  P(gExt,M.pavers,2.4,3.6,4.6,14,0.024);// caminho do portão social à porta
-  P(gExt,M.pavers,-4.575,4.575,4.075,5.5,0.026);// varanda da frente
-  P(gExt,M.pavers,-4.2,1.6,-6.6,-4.075,0.026);// área de trás
-  B(gExt,M.concreto,18,0.02,3,0,0.0,15.5);// calçada da rua
-  // ---------- lajes (térreo, superior com vão da escada, cobertura) e pisos
-  const X0=-4.575,X1=4.575,Z0=-4.075,Z1=4.075;
-  B(gLaj,M.laje,9.15,Y0,8.15,0,Y0/2,0);
-  P(gLaj,M.porc,-4.425,4.425,-3.925,3.925,Y0+0.002);
-  const SX0=3.35,SX1=4.425,SZ0=-3.08,SZ1=1.4;// vão da escada
+  for(let z=5.75;z<13.9;z+=0.8)B(gExt,M.concB,3.5,0.04,0.5,-5.3,0.02,z);// faixas brancas da entrada de carro
+  for(let z=6.45;z<13.9;z+=0.6)B(gExt,M.concB,1.1,0.04,0.38,5.0,0.02,z);// passos do portão social
+  P(gExt,M.concB,-7.125,-3.075,-3.925,5.4,0.022);// garagem coberta sob o volume superior
+  P(gExt,M.concB,-3.075,4.0,4.075,5.4,0.024);// terraço sob a varanda
+  P(gExt,M.pavers,4.0,6.1,4.075,6.2,0.026);// entrada sob a pérgola
+  P(gExt,M.concB,-2.7,3.1,-6.6,-4.075,0.026);// área de trás
+  B(gExt,M.concreto,18,0.02,3,0,0.0,15.5);
+  // ---------- lajes: térreo (casa entre x -3 e 6), superior em balanço sobre a garagem, varanda e vão da escada
+  B(gLaj,M.laje,9.15,Y0,8.15,1.5,Y0/2,0);P(gLaj,M.porc,-2.925,5.925,-3.925,3.925,Y0+0.002);
+  const SX0=4.85,SX1=5.925,SZ0=-3.08,SZ1=1.4;
   const slab=(x0,x1,z0,z1)=>B(gLaj,M.laje,x1-x0,0.15,z1-z0,(x0+x1)/2,L1-0.075,(z0+z1)/2);
-  slab(X0,SX0,Z0,Z1);slab(SX0,X1,Z0,SZ0);slab(SX0,X1,SZ1,Z1);
-  P(gLaj,M.lamin,-4.425,SX0,-3.925,1.8,L1+0.002);P(gLaj,M.lamin,-4.425,1.5,1.8,3.925,L1+0.002);P(gLaj,M.lamin,SX0,4.425,-3.925,SZ0,L1+0.002);
-  P(gLaj,M.banho,1.5,4.425,1.8,3.925,L1+0.004);
-  // varanda do quarto da frente
-  B(gLaj,M.laje,4.4,0.15,1.4,-1.5,L1-0.075,4.775);P(gLaj,M.pavers,-3.7,0.7,4.075,5.475,L1+0.003);
-  // cobertura: laje impermeabilizada com platibanda
-  B(gCob,M.laje,9.35,0.18,8.35,0,6.04,0);
-  [[9.55,0.2,0,4.275],[9.55,0.2,0,-4.275],[0.2,8.15,4.775,0],[0.2,8.15,-4.775,0]].forEach(([w,d,x,z])=>B(gCob,M.reboco,w,0.62,d,x,6.44,z));
-  [[9.6,0.25,0,4.28],[9.6,0.25,0,-4.28],[0.25,8.35,4.78,0],[0.25,8.35,-4.78,0]].forEach(([w,d,x,z])=>B(gCob,M.laje,w,0.04,d,x,6.77,z));
-  B(gExt,M.laje,9.6,0.12,0.25,0,3.08,4.2);// friso entre pavimentos (frente)
-  // ---------- forros de gesso
-  B(gFor,M.forro,8.85,0.02,7.85,0,2.84,0);B(gFor,M.forro,8.85,0.02,7.85,0,5.84,0);
-  // ---------- paredes do térreo (y 0,15 a 3,0)
-  wall('x',4,-4.575,4.575,[{at:-1.5,w:4.4,h:2.4,sill:0,k:'win'},{at:3.0,w:1.1,h:2.4,sill:0,k:'pivot'}],Y0,HW,M.pintura,M.reboco);
-  wall('x',-4,-4.575,4.575,[{at:-3.25,w:1.4,h:0.9,sill:1.1,k:'win'},{at:-0.6,w:2.6,h:2.4,sill:0,k:'win'},{at:2.4,w:0.6,h:0.5,sill:1.75,k:'win'}],Y0,HW,M.pintura,M.reboco);
-  wall('z',-4.5,-3.925,3.925,[{at:-2.6,w:1.2,h:0.9,sill:1.1,k:'win'}],Y0,HW,M.pintura,M.reboco);
-  wall('z',4.5,-3.925,3.925,[{at:0.6,w:0.4,h:2.3,sill:0.3,k:'win'}],Y0,HW,M.pintura,M.pedra);
-  wall('z',1.5,-3.925,3.925,[{at:2.1,w:1.8,h:2.4,sill:0,k:'open'}],Y0,HW,M.pintura);
-  wall('x',-2.2,1.575,3.275,[{at:2.4,w:0.8,h:2.1,sill:0,k:'door',open:-1}],Y0,HW,M.pintura);
-  wall('z',3.35,-3.925,-2.275,[],Y0,HW,M.pintura);
-  // ---------- paredes do pavimento superior (y 3,15 a 6,0)
-  wall('x',4,-4.575,4.575,[{at:-1.5,w:3.6,h:2.4,sill:0,k:'win'},{at:3.0,w:1.0,h:0.6,sill:1.6,k:'win'}],L1,HW,M.pintura,M.cedro);
-  wall('x',-4,-4.575,4.575,[{at:-1.5,w:2.4,h:1.5,sill:0.9,k:'win'},{at:3.9,w:0.8,h:1.2,sill:1.0,k:'win'}],L1,HW,M.pintura,M.reboco);
-  wall('z',-4.5,-3.925,3.925,[{at:-2.0,w:1.2,h:1.5,sill:0.9,k:'win'}],L1,HW,M.pintura,M.reboco);
-  wall('z',4.5,-3.925,3.925,[],L1,HW,M.pintura,M.reboco);
-  wall('z',1.5,-3.925,3.925,[{at:-1.6,w:0.8,h:2.1,sill:0,k:'door',open:1},{at:1.0,w:0.8,h:2.1,sill:0,k:'door',open:1}],L1,HW,M.pintura);
-  wall('x',0,-4.425,1.425,[],L1,HW,M.pintura);
-  wall('x',1.8,1.575,4.425,[{at:2.4,w:0.8,h:2.1,sill:0,k:'door',open:-1}],L1,HW,M.pintura);
-  // ---------- escada reta: 17 espelhos de 17,6 cm e pisos de 28 cm, degraus em madeira
+  slab(-7.275,SX0,-4.075,4.075);slab(SX0,6.075,-4.075,SZ0);slab(SX0,6.075,SZ1,4.075);slab(-7.275,3.0,4.075,5.4);
+  B(gLaj,M.ext,10.275,0.45,0.15,-2.1375,2.85,5.325);// testeira grossa da varanda
+  P(gLaj,M.lamin,-7.125,3.0,-3.925,3.925,L1+0.002);P(gLaj,M.lamin,3.0,SX0,-3.925,1.8,L1+0.002);P(gLaj,M.lamin,SX0,5.925,-3.925,SZ0,L1+0.002);
+  P(gLaj,M.banho,3.075,5.925,1.875,3.925,L1+0.004);P(gLaj,M.cedro,-7.125,2.85,4.075,5.0,L1+0.003);
+  // ---------- cobertura: caixas brancas lisas (a da esquerda forma a moldura da varanda)
+  B(gCob,M.ext,10.275,0.75,9.475,-2.1375,6.375,0.6625);B(gCob,M.ext,3.075,0.75,8.15,4.5375,6.375,0);
+  B(gFor,M.forro,8.85,0.02,7.85,1.5,2.84,0);B(gFor,M.forro,13.05,0.02,7.85,-0.6,5.84,0);B(gFor,M.forro,9.95,0.02,1.3,-2.1375,5.99,4.74);
+  // moldura: laterais da varanda e parede cega da garagem
+  B(gPar,M.ext,0.15,2.85,1.325,-7.2,L1+1.425,4.7375);B(gPar,M.ext,0.15,2.85,1.325,2.925,L1+1.425,4.7375);B(gPar,M.ext,0.15,3.0,9.475,-7.2,1.5,0.6625);
+  // floreira na borda da varanda
+  B(gExt,M.ext,9.975,0.95,0.4,-2.1375,L1+0.475,5.2);B(gExt,M.terra,9.9,0.02,0.3,-2.1375,L1+0.95,5.2);
+  // lâmina preta alta com frisos verticais embaixo, pérgola e painel de madeira na entrada
+  B(gExt,M.preto,1.0,7.4,0.3,3.5,3.7,5.55);for(let x=3.04;x<4.0;x+=0.12)B(gExt,M.preto,0.05,3.0,0.06,x,1.5,5.73);
+  B(gExt,M.cedro,0.1,0.22,2.3,4.05,3.05,5.15);B(gExt,M.cedro,0.1,0.22,2.3,6.05,3.05,5.15);for(let z=4.2;z<6.2;z+=0.18)B(gExt,M.cedro,2.1,0.12,0.06,5.05,2.98,z);
+  B(gExt,M.cedro,0.08,3.16,2.125,6.12,1.58,5.1375);
+  // ---------- paredes do térreo
+  wall('x',4,-3.075,3.0,[{at:0,w:4.4,h:2.4,sill:0,k:'win'}],Y0,HW,M.pintura,M.ext);
+  wall('x',4,3.0,6.075,[{at:5.0,w:1.1,h:2.4,sill:0,k:'pivot',mat:M.preto}],Y0,HW,M.pintura,M.preto);
+  wall('x',-4,-3.075,6.075,[{at:-1.75,w:1.4,h:0.9,sill:1.1,k:'win'},{at:0.9,w:2.6,h:2.4,sill:0,k:'win'},{at:3.9,w:0.6,h:0.5,sill:1.75,k:'win'}],Y0,HW,M.pintura,M.ext);
+  wall('z',-3,-3.925,3.925,[{at:-2.6,w:1.2,h:0.9,sill:1.1,k:'win'}],Y0,HW,M.pintura,M.ext);
+  wall('z',6,-3.925,3.925,[{at:0.6,w:0.4,h:2.3,sill:0.3,k:'win'}],Y0,HW,M.pintura,M.ext);
+  wall('z',3.0,-3.925,3.925,[{at:2.1,w:1.8,h:2.4,sill:0,k:'open'}],Y0,HW,M.pintura);
+  wall('x',-2.2,3.075,4.775,[{at:3.9,w:0.8,h:2.1,sill:0,k:'door',open:-1}],Y0,HW,M.pintura);
+  wall('z',4.85,-3.925,-2.275,[],Y0,HW,M.pintura);
+  // ---------- paredes do pavimento superior
+  wall('x',4,-7.275,3.0,[{at:-4.35,w:5.0,h:2.4,sill:0,k:'win'},{at:0.75,w:3.9,h:2.4,sill:0,k:'win'}],L1,HW,M.pintura,M.ext);
+  wall('x',4,3.0,6.075,[{at:4.5,w:1.0,h:0.6,sill:1.6,k:'win'}],L1,HW,M.pintura,M.ext);
+  wall('x',-4,-7.275,6.075,[{at:-4.5,w:1.2,h:1.2,sill:1.0,k:'win'},{at:0,w:1.2,h:1.2,sill:1.0,k:'win'},{at:5.4,w:0.8,h:1.2,sill:1.0,k:'win'}],L1,HW,M.pintura,M.ext);
+  wall('z',-7.2,-3.925,3.925,[{at:1.0,w:1.5,h:1.4,sill:0.9,k:'win'}],L1,HW,M.pintura,M.ext);
+  wall('z',6,-3.925,3.925,[],L1,HW,M.pintura,M.ext);
+  wall('x',-2.8,-7.125,2.925,[{at:-4.3,w:0.8,h:2.1,sill:0,k:'door',open:1},{at:0.8,w:0.8,h:2.1,sill:0,k:'door',open:1}],L1,HW,M.pintura);
+  wall('z',-1.5,-2.725,3.925,[],L1,HW,M.pintura);
+  wall('z',3.0,-3.925,3.925,[{at:-3.36,w:1.05,h:2.4,sill:0,k:'open'}],L1,HW,M.pintura);
+  wall('x',1.8,3.075,5.925,[{at:3.9,w:0.8,h:2.1,sill:0,k:'door',open:-1}],L1,HW,M.pintura);
+  // ---------- escada reta em madeira com guarda-corpo de vidro
   {const n=17,r=(L1-Y0)/n,run=0.28,w=SX1-SX0-0.03,xc=(SX0+SX1)/2+0.015;
     for(let i=0;i<n-1;i++){const top=Y0+(i+1)*r,z=SZ1-i*run-run/2;B(gEsc,M.pintura,w,top-Y0-0.04,run,xc,Y0+(top-Y0-0.04)/2,z);B(gEsc,M.cedro,w,0.04,run+0.02,xc,top-0.02,z+0.01);}
-    // guarda-corpo de vidro inclinado ao longo da escada e em volta do vão
     const len=Math.hypot((n-1)*run,(n-1)*r),ang=Math.atan2((n-1)*r,(n-1)*run);const gl=B(gEsc,M.vidro,0.012,0.9,len,SX0+0.006,Y0+(n-1)*r/2+0.55,SZ1-(n-1)*run/2);gl.rotation.x=ang;
-    const hr=B(gEsc,M.inox,0.04,0.04,len,SX0+0.006,Y0+(n-1)*r/2+1.0,SZ1-(n-1)*run/2);hr.rotation.x=ang;
-    B(gEsc,M.vidro,0.012,1.0,SZ1-SZ0,SX0-0.006,L1+0.5,(SZ0+SZ1)/2);B(gEsc,M.inox,0.04,0.04,SZ1-SZ0,SX0-0.006,L1+1.0,(SZ0+SZ1)/2);
-    B(gEsc,M.vidro,SX1-SX0,1.0,0.012,(SX0+SX1)/2,L1+0.5,SZ1+0.006);B(gEsc,M.inox,SX1-SX0,0.04,0.04,(SX0+SX1)/2,L1+1.0,SZ1+0.006);}
-  // guarda-corpo de vidro da varanda
-  B(gJan,M.vidro,4.4,1.0,0.012,-1.5,L1+0.5,5.46);B(gJan,M.vidro,0.012,1.0,1.4,-3.69,L1+0.5,4.775);B(gJan,M.vidro,0.012,1.0,1.4,0.69,L1+0.5,4.775);
-  B(gJan,M.inox,4.42,0.04,0.04,-1.5,L1+1.0,5.46);
-  // ---------- cozinha: bancada em L com granito preto, cooktop, cuba, geladeira inox
-  {const ch=0.9;B(gMob,M.madeiraClara,2.6,ch-0.04,0.6,-3.05,Y0+(ch-0.04)/2,-3.625);B(gMob,M.granito,2.62,0.04,0.62,-3.05,Y0+ch-0.02,-3.615);
-    B(gMob,M.madeiraClara,0.6,ch-0.04,1.35,-4.125,Y0+(ch-0.04)/2,-2.65);B(gMob,M.granito,0.62,0.04,1.37,-4.115,Y0+ch-0.02,-2.65);
-    B(gMob,M.tv,0.6,0.006,0.5,-2.4,Y0+ch+0.003,-3.6);B(gMob,M.inox,0.5,0.01,0.38,-4.1,Y0+ch+0.002,-2.6);
-    const fau=B(gMob,M.inox,0.025,0.32,0.025,-4.36,Y0+ch+0.16,-2.6);B(gMob,M.inox,0.18,0.02,0.02,-4.27,Y0+ch+0.31,-2.6);
-    B(gMob,M.inox,0.7,1.85,0.7,-4.07,Y0+0.925,-1.45);B(gMob,M.alu,0.02,0.8,0.03,-3.71,Y0+1.2,-1.25);
-    // armários superiores
-    B(gMob,M.branco,2.6,0.7,0.35,-3.05,Y0+1.95,-3.75);}
-  // ---------- quartos: camas com cabeceira, colchão, roupa de cama e travesseiros
-  function cama(cx,cz,w,dir){const L=2.0,s=dir;// dir: +1 cama vai para +z a partir da cabeceira
-    B(gMob,M.cedro,w+0.3,1.1,0.06,cx,L1+0.55,cz);B(gMob,M.madeiraClara,w+0.1,0.28,L,cx,L1+0.14,cz+s*(L/2+0.04));
-    B(gMob,M.colchao,w,0.22,L-0.05,cx,L1+0.39,cz+s*(L/2+0.05));B(gMob,M.linho,w+0.06,0.06,L*0.62,cx,L1+0.52,cz+s*(L*0.66+0.04));
-    B(gMob,M.tapete,w+0.07,0.03,0.4,cx,L1+0.555,cz+s*(L*0.78));
-    [-1,1].forEach(k=>{const p=B(gMob,M.travess,w/2-0.12,0.14,0.42,cx+k*w/4,L1+0.57,cz+s*0.32);p.rotation.x=-s*0.25;});}
-  cama(-1.5,0.11,1.6,1);cama(-1.5,-0.11,1.4,-1);
-  // guarda-roupa embutido (suíte) em cedro
-  B(gMob,M.cedro,0.6,2.5,2.4,-4.125,L1+1.25,1.6);[1.0,1.6,2.2].forEach(z=>B(gMob,M.alu,0.02,0.6,0.02,-3.815,L1+1.1,z-0.03));
-  // ---------- banheiros: vaso, bancada com cuba, box de vidro, espelho
-  function vaso(x,z,ry,y){const g=new THREE.Group();g.name='Mobiliário';const add=(w,h,d,px,py,pz)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M.louca);m.position.set(px,py,pz);m.name='Mobiliário';g.add(m);};
-    add(0.38,0.4,0.55,0,0.2,0.05);add(0.36,0.05,0.5,0,0.425,0.06);add(0.4,0.35,0.16,0,0.55,-0.2);g.position.set(x,y,z);g.rotation.y=ry;gMob.add(g);}
-  vaso(2.2,-3.6,0,Y0);vaso(1.95,3.6,Math.PI/2,L1);
-  B(gMob,M.granito,0.5,0.04,0.4,3.0,Y0+0.85,-3.7);B(gMob,M.louca,0.36,0.12,0.3,3.0,Y0+0.93,-3.7);
-  B(gMob,M.madeiraClara,0.5,0.6,0.9,4.17,L1+0.5,2.4);B(gMob,M.granito,0.52,0.04,0.92,4.16,L1+0.82,2.4);B(gMob,M.louca,0.38,0.1,0.5,4.16,L1+0.87,2.4);
-  B(gMob,M.tv,0.01,0.8,0.8,4.415,L1+1.5,2.4);
-  B(gMob,M.vidro,0.012,2.0,1.0,3.4,L1+1.0,3.43);B(gMob,M.vidro,1.0,2.0,0.012,3.93,L1+1.0,2.93);
-  // ---------- sala: tapete e TV
-  P(gMob,M.tapete,-3.4,-1.0,0.7,3.4,Y0+0.006);B(gMob,M.tv,0.05,0.85,1.5,-4.32,Y0+1.45,2.05);
-  // ---------- muro de 2 m com portões de lâminas metálicas pretas
+    const hr=B(gEsc,M.metalP,0.03,0.03,len,SX0+0.006,Y0+(n-1)*r/2+1.0,SZ1-(n-1)*run/2);hr.rotation.x=ang;
+    B(gEsc,M.vidro,0.012,1.0,SZ1-SZ0,SX0-0.006,L1+0.5,(SZ0+SZ1)/2);B(gEsc,M.metalP,0.03,0.03,SZ1-SZ0,SX0-0.006,L1+1.0,(SZ0+SZ1)/2);
+    B(gEsc,M.vidro,SX1-SX0,1.0,0.012,(SX0+SX1)/2,L1+0.5,SZ1+0.006);B(gEsc,M.metalP,SX1-SX0,0.03,0.03,(SX0+SX1)/2,L1+1.0,SZ1+0.006);}
+  // ================= móveis minimalistas sob medida =================
+  // sala: painel ripado de madeira com TV e rack suspenso, sofá linho, mesa de centro laca branca, poltrona
+  F(M.cedro,0.03,2.6,2.8,-2.905,Y0+1.3,2.0);F(M.madeiraClara,0.42,0.32,2.4,-2.7,Y0+0.42,2.0);F(M.tv,0.035,0.82,1.45,-2.87,Y0+1.4,2.0);
+  grp(0.45,Y0,2.0,-Math.PI/2,a=>{a(M.preto,2.5,0.06,0.85,0,0.03,0.02);a(M.tecido,2.6,0.34,0.95,0,0.23,0);a(M.tecido,1.26,0.12,0.74,-0.64,0.46,0.07);a(M.tecido,1.26,0.12,0.74,0.64,0.46,0.07);
+    a(M.tecido,2.6,0.42,0.2,0,0.61,-0.375);a(M.tecido,0.16,0.26,0.95,-1.22,0.53,0);a(M.tecido,0.16,0.26,0.95,1.22,0.53,0);a(M.tecidoE,0.45,0.4,0.12,-0.75,0.66,-0.22);a(M.tecidoE,0.45,0.4,0.12,0.8,0.66,-0.22);});
+  grp(-1.15,Y0,2.0,0,a=>{a(M.lacaB,0.62,0.035,1.15,0,0.36,0);a(M.metalP,0.56,0.33,0.02,0,0.165,-0.5);a(M.metalP,0.56,0.33,0.02,0,0.165,0.5);});
+  P(gMob,M.tapete,-2.1,0.0,0.6,3.4,Y0+0.006);
+  grp(-1.2,Y0,3.45,Math.PI,a=>{a(M.madeiraClara,0.75,0.04,0.75,0,0.38,0);legs(a,0.75,0.75,0.36,0.035);a(M.tecido,0.7,0.12,0.68,0,0.46,0.02);a(M.tecido,0.7,0.42,0.12,0,0.7,-0.31);});
+  // jantar: tampo de madeira, pés pretos, 6 cadeiras de madeira e metal, pendente linear
+  grp(-0.2,Y0,-0.6,0,a=>{a(M.madeiraClara,2.0,0.045,0.95,0,0.75,0);a(M.metalP,0.05,0.73,0.6,-0.85,0.365,0);a(M.metalP,0.05,0.73,0.6,0.85,0.365,0);a(M.metalP,1.7,0.04,0.04,0,0.12,0);});
+  [-0.9,-0.2,0.5].forEach(x=>[[-1.32,0],[0.12,Math.PI]].forEach(([z,ry])=>grp(x,Y0,z,ry,a=>{a(M.madeiraClara,0.44,0.035,0.44,0,0.46,0);legs(a,0.42,0.42,0.45,0.022);a(M.madeiraClara,0.44,0.28,0.025,0,0.74,-0.21);a(M.metalP,0.022,0.3,0.022,-0.2,0.6,-0.21);a(M.metalP,0.022,0.3,0.022,0.2,0.6,-0.21);})));
+  F(M.metalP,1.5,0.05,0.07,-0.2,2.15,-0.6);F(M.led,1.44,0.006,0.04,-0.2,2.122,-0.6);F(M.metalP,0.008,0.66,0.008,-0.85,2.5,-0.6);F(M.metalP,0.008,0.66,0.008,0.45,2.5,-0.6);
+  // cozinha: armários em laca branca sem puxador, bancada preta, coluna com geladeira embutida
+  F(M.lacaB,2.4,0.82,0.6,-1.65,Y0+0.45,-3.625);F(M.metalP,2.4,0.04,0.58,-1.65,Y0+0.02,-3.63);F(M.granito,2.42,0.04,0.62,-1.65,Y0+0.88,-3.615);
+  F(M.lacaB,0.6,0.82,1.35,-2.625,Y0+0.45,-2.65);F(M.metalP,0.58,0.04,1.35,-2.63,Y0+0.02,-2.65);F(M.granito,0.62,0.04,1.37,-2.615,Y0+0.88,-2.65);
+  F(M.tv,0.6,0.006,0.5,-0.9,Y0+0.903,-3.6);F(M.granito,0.42,0.012,0.34,-2.6,Y0+0.897,-2.6);F(M.metalP,0.02,0.3,0.02,-2.86,Y0+1.05,-2.6);F(M.metalP,0.2,0.02,0.02,-2.77,Y0+1.19,-2.6);
+  F(M.lacaB,0.68,2.3,0.68,-2.58,Y0+1.15,-1.44);F(M.metalP,0.01,1.4,0.02,-2.235,Y0+1.2,-1.2);F(M.lacaB,2.4,0.7,0.35,-1.65,Y0+1.95,-3.75);F(M.led,2.3,0.006,0.03,-1.65,Y0+1.598,-3.62);
+  // lavabo
+  function vaso(x,z,ry,y){grp(x,y,z,ry,a=>{a(M.louca,0.36,0.38,0.52,0,0.19,0.06);a(M.louca,0.36,0.04,0.5,0,0.4,0.07);a(M.louca,0.36,0.32,0.14,0,0.55,-0.2);});}
+  vaso(3.7,-3.6,0,Y0);F(M.madeiraClara,0.5,0.04,0.4,4.5,Y0+0.85,-3.7);F(M.louca,0.36,0.1,0.3,4.5,Y0+0.92,-3.7);F(M.tv,0.5,0.7,0.01,4.5,Y0+1.5,-3.92);
+  // quartos: cama baixa com cabeceira em madeira, criados suspensos, roupa de cama clara
+  function cama(x,z,ry,w){grp(x,L1,z,ry,a=>{const L=2.05;a(M.cedro,w+0.9,1.05,0.05,0,0.6,0.025);a(M.madeiraClara,w+0.1,0.22,L,0,0.15,L/2+0.05);a(M.preto,w-0.1,0.04,L-0.2,0,0.02,L/2+0.05);
+    a(M.colchao,w,0.22,L-0.05,0,0.37,L/2+0.06);a(M.linho,w+0.05,0.05,L*0.62,0,0.5,L*0.66);a(M.tecidoE,w+0.06,0.03,0.38,0,0.53,L*0.8);
+    [-1,1].forEach(k=>{const p=a(M.travess,w/2-0.12,0.13,0.4,k*w/4,0.54,0.34);p.rotation.x=-0.25;});
+    [-1,1].forEach(k=>{a(M.madeiraClara,0.45,0.22,0.38,k*(w/2+0.32),0.48,0.24);a(M.led,0.4,0.004,0.33,k*(w/2+0.32),0.368,0.24);});});}
+  cama(-1.6,0.8,-Math.PI/2,1.8);cama(2.9,0.6,-Math.PI/2,1.4);
+  // armário da suíte em laca branca com frisos pretos
+  F(M.lacaB,2.2,2.5,0.6,-6.0,L1+1.25,-2.4);[-6.7,-6.0,-5.3].forEach(x=>F(M.metalP,0.012,2.3,0.01,x+0.35,L1+1.25,-2.095));
+  grp(-6.2,L1,3.0,Math.PI*0.8,a=>{a(M.madeiraClara,0.75,0.04,0.75,0,0.38,0);legs(a,0.75,0.75,0.36,0.035);a(M.tecido,0.7,0.12,0.68,0,0.46,0.02);a(M.tecido,0.7,0.42,0.12,0,0.7,-0.31);});
+  P(gMob,M.tapete,-4.2,-2.0,-0.3,1.9,L1+0.006);
+  // quarto 2: escrivaninha de madeira e metal preto, cadeira e estante
+  grp(-1.12,L1,-1.6,Math.PI/2,a=>{a(M.madeiraClara,1.3,0.035,0.6,0,0.74,0);a(M.metalP,0.03,0.72,0.55,-0.62,0.36,0);a(M.metalP,0.03,0.72,0.55,0.62,0.36,0);});
+  grp(-0.45,L1,-1.6,-Math.PI/2,a=>{a(M.madeiraClara,0.44,0.035,0.44,0,0.46,0);legs(a,0.42,0.42,0.45,0.022);a(M.madeiraClara,0.44,0.28,0.025,0,0.74,-0.21);});
+  grp(-1.3,L1,2.2,Math.PI/2,a=>{[0.02,0.42,0.82,1.22,1.62].forEach(y=>a(M.madeiraClara,0.9,0.03,0.32,0,y,0));a(M.metalP,0.02,1.66,0.02,-0.44,0.83,0.15);a(M.metalP,0.02,1.66,0.02,0.44,0.83,0.15);a(M.metalP,0.02,1.66,0.02,-0.44,0.83,-0.15);a(M.metalP,0.02,1.66,0.02,0.44,0.83,-0.15);});
+  // banheiro
+  vaso(3.45,3.6,Math.PI/2,L1);F(M.madeiraClara,0.5,0.3,0.9,5.67,L1+0.7,2.4);F(M.granito,0.52,0.03,0.92,5.66,L1+0.86,2.4);F(M.louca,0.38,0.1,0.5,5.66,L1+0.92,2.4);F(M.tv,0.01,0.8,0.8,5.915,L1+1.5,2.4);
+  F(M.vidro,0.012,2.0,1.0,4.9,L1+1.0,3.43);F(M.vidro,1.0,2.0,0.012,5.43,L1+1.0,2.93);
+  // área de trás: mesa de madeira e bancos
+  grp(0.2,0.03,-5.6,0,a=>{a(M.cedro,1.8,0.05,0.85,0,0.74,0);a(M.metalP,0.05,0.72,0.7,-0.8,0.36,0);a(M.metalP,0.05,0.72,0.7,0.8,0.36,0);a(M.cedro,1.7,0.04,0.35,0,0.45,-0.7);a(M.cedro,1.7,0.04,0.35,0,0.45,0.7);legs(a,1.6,1.75,0.43,0.04);});
+  // ---------- muro branco de 2 m com portões de lâminas pretas
   const MH=2.0,mt=0.15;
-  B(gMur,M.muro,mt,MH,22,-7.5,MH/2,3);B(gMur,M.muro,mt,MH,22,7.5,MH/2,3);B(gMur,M.muro,15.15,MH,mt,0,MH/2,-8);
-  const front=(x0,x1,m)=>B(gMur,[m,m,m,m,M.pedra,m],x1-x0,MH,mt,(x0+x1)/2,MH/2,14);
-  front(-7.575,-7.2,M.muro);front(-4.4,2.4,M.muro);front(3.6,7.575,M.muro);
-  B(gMur,M.laje,15.2,0.04,0.25,0,MH+0.02,14);B(gMur,M.laje,0.25,0.04,22,-7.5,MH+0.02,3);B(gMur,M.laje,0.25,0.04,22,7.5,MH+0.02,3);B(gMur,M.laje,15.2,0.04,0.25,0,MH+0.02,-8);
-  const portao=(x0,x1)=>{const w=x1-x0;B(gMur,M.alu,w,0.06,0.06,(x0+x1)/2,MH-0.03,14);B(gMur,M.alu,w,0.06,0.06,(x0+x1)/2,0.05,14);for(let x=x0+0.04;x<x1-0.02;x+=0.11)B(gMur,M.alu,0.06,MH-0.1,0.03,x,MH/2,14);};
-  portao(-7.2,-4.4);portao(2.4,3.6);
-  // ---------- móveis e plantas reais carregados da internet (entram na categoria certa e passam a ser clicáveis)
+  B(gMur,M.ext,mt,MH,22,-7.5,MH/2,3);B(gMur,M.ext,mt,MH,22,7.5,MH/2,3);B(gMur,M.ext,15.15,MH,mt,0,MH/2,-8);
+  const front=(x0,x1)=>B(gMur,M.ext,x1-x0,MH,mt,(x0+x1)/2,MH/2,14);front(-7.575,-7.2);front(-4.4,4.4);front(5.6,7.575);
+  const portao=(x0,x1)=>{const w=x1-x0;B(gMur,M.preto,w,0.06,0.06,(x0+x1)/2,MH-0.03,14);B(gMur,M.preto,w,0.06,0.06,(x0+x1)/2,0.05,14);for(let x=x0+0.04;x<x1-0.02;x+=0.11)B(gMur,M.preto,0.06,MH-0.1,0.03,x,MH/2,14);};
+  portao(-7.2,-4.4);portao(4.4,5.6);
+  // ---------- plantas reais (Poly Haven, CC0)
   const PHu=n=>`https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/${n}/${n}_1k.gltf`;
   function real(g,n,x,y,z,ry,o){loadAsset(PHu(n)).then(src=>{const ob=src.clone(true);const bb=new THREE.Box3().setFromObject(ob),sz=bb.getSize(new THREE.Vector3());const k=o.h?o.h/Math.max(sz.y,0.01):o.w?o.w/Math.max(sz.x,0.01):1;ob.scale.setScalar(k);
     const b2=new THREE.Box3().setFromObject(ob),c=b2.getCenter(new THREE.Vector3());const p=new THREE.Group();p.name=g.name;ob.position.set(-c.x,-b2.min.y,-c.z);p.add(ob);p.position.set(x,y,z);p.rotation.y=ry;
     p.traverse(m=>{m.name=g.name;if(m.isMesh){m.userData.cat=g.name;m.castShadow=m.receiveShadow=true;}});g.add(p);sampleAssetAdded(p,root);}).catch(e=>console.warn('modelo',n,e));}
-  const RT=Math.PI/2;
-  // sala e jantar
-  real(gMob,'sofa_03',-0.95,Y0,2.05,-RT,{w:2.6});real(gMob,'modern_coffee_table_01',-2.3,Y0,2.05,RT,{w:1.1});real(gMob,'modern_arm_chair_01',-2.4,Y0,3.45,Math.PI,{w:0.8});
-  real(gMob,'modern_wooden_cabinet',-4.15,Y0,2.05,RT,{w:2.2});real(gMob,'potted_plant_01',0.9,Y0,3.6,0,{h:1.4});
-  real(gMob,'dining_table',-1.7,Y0,-0.6,0,{w:2.0});[-2.4,-1.7,-1.0].forEach(x=>{real(gMob,'dining_chair_02',x,Y0,-1.35,0,{h:0.97});real(gMob,'dining_chair_02',x,Y0,0.15,Math.PI,{h:0.97});});
-  real(gMob,'modern_ceiling_lamp_01',-1.7,2.84-0.8,-0.6,0,{h:0.8});
-  // quartos e circulação
-  real(gMob,'painted_wooden_nightstand',-2.65,L1,0.35,0,{h:0.55});real(gMob,'painted_wooden_nightstand',-0.35,L1,0.35,0,{h:0.55});
-  real(gMob,'painted_wooden_nightstand',-2.55,L1,-0.35,Math.PI,{h:0.55});real(gMob,'painted_wooden_nightstand',-0.45,L1,-0.35,Math.PI,{h:0.55});
-  real(gMob,'mid_century_lounge_chair',0.55,L1,3.2,-2.4,{w:0.85});real(gMob,'small_wooden_table_01',-3.85,L1,-3.55,0,{w:0.92});real(gMob,'dining_chair_02',-3.85,L1,-3.0,Math.PI,{h:0.97});
-  real(gMob,'Shelf_01',1.25,L1,-3.3,-RT,{h:2.0});real(gMob,'potted_plant_02',2.3,L1,-3.6,0,{h:0.9});real(gMob,'potted_plant_04',-3.3,Y0+0.9,-3.75,0,{h:0.3});
-  // área externa
-  real(gExt,'outdoor_table_chair_set_01',-1.3,0.03,-5.7,RT,{w:1.8});real(gExt,'planter_box_02',-3.4,0.03,5.4,0,{w:1.25});real(gExt,'planter_box_02',0.4,0.03,5.4,0,{w:1.25});
-  real(gExt,'potted_plant_02',2.0,0.03,5.0,0,{h:1.0});
-  // paisagismo
-  real(gPai,'tree_small_02',-5.6,0,-6.3,0.5,{h:4.6});real(gPai,'tree_small_02',5.6,0,-6.0,2.2,{h:4.2});real(gPai,'tree_small_02',5.8,0,10.5,1.1,{h:4.4});
-  real(gPai,'quiver_tree_01',-1.2,0,9.5,0.4,{h:2.7});real(gPai,'quiver_tree_02',0.6,0,8.4,1.4,{h:1.5});
-  real(gPai,'wild_rooibos_bush',5.4,0,13.0,0,{w:2.2});real(gPai,'wild_rooibos_bush',-1.0,0,13.0,0.3,{w:2.2});real(gPai,'wild_rooibos_bush',6.6,0,2.0,RT,{w:2.2});real(gPai,'wild_rooibos_bush',6.6,0,-2.5,RT,{w:2.2});
-  real(gPai,'shrub_04',4.0,0.03,6.6,0,{h:0.5});real(gPai,'shrub_04',1.8,0.03,6.6,0.7,{h:0.5});
+  real(gMob,'potted_plant_01',2.5,Y0,3.55,0,{h:1.4});real(gMob,'potted_plant_02',5.5,L1,-3.55,0,{h:0.9});real(gMob,'potted_plant_04',-1.0,Y0+0.9,-3.75,0,{h:0.3});real(gMob,'potted_plant_04',-7.0,L1+0.6,-2.3,0,{h:0.3});
+  for(let x=-6.6;x<2.6;x+=1.05)real(gPai,'shrub_04',x,L1+0.96,5.2,x,{h:0.38});
+  real(gPai,'tree_small_02',-5.6,0,-6.3,0.5,{h:4.6});real(gPai,'tree_small_02',6.0,0,-6.0,2.2,{h:4.2});
+  real(gPai,'quiver_tree_01',-0.6,0,9.4,0.4,{h:2.7});real(gPai,'quiver_tree_02',1.7,0,8.2,1.4,{h:1.5});
+  real(gPai,'wild_rooibos_bush',-1.6,0,13.0,0.3,{w:2.2});real(gPai,'wild_rooibos_bush',2.0,0,13.0,0,{w:2.0});real(gPai,'wild_rooibos_bush',6.75,0,1.0,Math.PI/2,{w:1.3});real(gPai,'wild_rooibos_bush',6.75,0,-3.0,Math.PI/2,{w:1.3});
   return root;
 }
 // um móvel/planta real acabou de carregar: entra nas listas de clique, sombras e no corte da maquete
