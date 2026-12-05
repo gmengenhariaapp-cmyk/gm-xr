@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GM XR</title>
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+// Abre a sessão de realidade virtual logo que a página carrega: no app do Quest, tocar no ícone do app já vale como gesto,
+// mas só por alguns instantes; por isso o pedido sai aqui, antes de carregar o motor 3D.
+(function(){try{if(!navigator.xr||!navigator.xr.requestSession)return;
+  window.__xrEarly=navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']})
+    .then(function(s){s.addEventListener('end',function(){s.__ended=true;});return s;})
+    .catch(function(e){window.__xrEarlyErr=String(e&&e.message||e);return null;});}catch(e){}})();
+</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#12233f">
 <style>
@@ -561,7 +569,8 @@ async function enterVR(){
   xrBusy=true;
   try{
     if(!renderer.xr.isPresenting){renderer.xr.setFramebufferScaleFactor(S.quality==='alta'?1.1:0.85);}
-    const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
+    let s=null;if(window.__xrEarly){s=await window.__xrEarly;window.__xrEarly=null;if(s&&s.__ended)s=null;}
+    if(!s)s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
     xrSession=s;s.addEventListener('end',()=>{xrSession=null;});
     try{renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);}
     catch(e1){try{renderer.xr.setReferenceSpaceType('local');await renderer.xr.setSession(s);}catch(e2){try{await s.end();}catch(_){}throw e2;}}
