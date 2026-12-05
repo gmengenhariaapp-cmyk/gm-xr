@@ -881,7 +881,10 @@ const TH=0.43; // altura do tampo da mesa de centro
 function cvTex(w,h,draw,rep){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');draw(x,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1]);}return t;}
 function rnd(a){let s=a;return()=>{s=(s*16807)%2147483647;return s/2147483647;};}
 // modelos 3D prontos: carrega uma vez (cache), ajusta a largura e apoia no piso
-const ASSETS={},gltfL=new GLTFLoader();
+const ASSETS={},assetMgr=new THREE.LoadingManager();
+// Poly Haven: o .gltf aponta para textures/x.jpg, mas as imagens ficam em Models/jpg/<res>/<nome>/x.jpg
+assetMgr.setURLModifier(u=>u.replace(/\/Models\/gltf\/(\w+)\/([^/]+)\/textures\//,'/Models/jpg/$1/$2/'));
+const gltfL=new GLTFLoader(assetMgr);
 function loadAsset(u){return ASSETS[u]||(ASSETS[u]=new Promise((ok,no)=>gltfL.load(u,g=>{g.scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;}});ok(g.scene);},undefined,no)));}
 function placeAsset(G,u,x,z,ry,w){loadAsset(u).then(src=>{const o=src.clone(true);const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());const k=w?w/Math.max(sz.x,0.01):1;o.scale.setScalar(k);
   const bb2=new THREE.Box3().setFromObject(o),c=bb2.getCenter(new THREE.Vector3());const p=new THREE.Group();o.position.set(-c.x,-bb2.min.y,-c.z);p.add(o);p.position.set(x,0,z);p.rotation.y=ry;G.add(p);
