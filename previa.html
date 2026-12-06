@@ -1130,7 +1130,7 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
    // mata fechada ao fundo: muitas copas em volta, numa única malha
    {const rr=rnd(91),gs=[];for(let i=0;i<110;i++){const a=rr()*6.283,d=27+rr()*22,px=Math.cos(a)*d,pz=Math.sin(a)*d,h=8+rr()*8;const c0=V(px,h*0.7,pz);const pts=[];for(let k=0;k<3;k++)pts.push(V(px+(rr()-0.5)*3,h*(0.55+rr()*0.35),pz+(rr()-0.5)*3));cards(gs,c0,pts,4,h*0.18,h*0.42,rr,0.85);}
     G.add(new THREE.Mesh(mergeG(gs),mMata));}
-   G.userData.tick=()=>{const t=performance.now()/1000;qd.offset.y=-t*1.6;ond.offset.set(t*0.025,t*0.018);espumas.forEach((e,k)=>{e.rotation.z=t*0.3*(k%2?1:-1);e.scale.setScalar(1+0.08*Math.sin(t*4+k*2));});};
+   G.userData.tick=()=>{const t=performance.now()/1000;qd.offset.y=t*1.6;ond.offset.set(t*0.025,t*0.018);espumas.forEach((e,k)=>{e.rotation.z=t*0.3*(k%2?1:-1);e.scale.setScalar(1+0.08*Math.sin(t*4+k*2));});};
    // vegetação: árvores grandes, arbustos, samambaias e flores em volta da fonte e do deck
    [['shrub_01',-7.8,-14.5,0.5,{h:2.2}],['shrub_01',7.2,-8.5,1.5,{h:2.0}],
     ['shrub_02',-4.0,-14.2,0,{h:1.1}],['shrub_03',3.2,-14.6,1,{h:0.9}],['shrub_03',-2.6,-18.4,2,{h:1.0}],['shrub_02',2.0,-18.0,0.5,{h:1.2}],
