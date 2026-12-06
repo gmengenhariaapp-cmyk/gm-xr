@@ -1035,8 +1035,8 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
    const gt=cvTex(512,512,(x,w,h)=>{x.fillStyle='#5f8a3c';x.fillRect(0,0,w,h);for(let i=0;i<26000;i++){const g=100+R()*70|0;x.fillStyle=`rgba(${g-45},${g},${g-70},0.45)`;x.fillRect(R()*w,R()*h,1+R()*2,2+R()*3);}},[60,60]);
    const gr=new THREE.Mesh(new THREE.CircleGeometry(70,64),M({map:gt,roughness:1}));gr.rotation.x=-Math.PI/2;gr.position.y=-0.02;gr.receiveShadow=true;G.add(gr);
    // mata ao fundo (copas pintadas num anel distante)
-   const mata=cvTex(2048,256,(x,w,h)=>{x.clearRect(0,0,w,h);[['#5d7764',150],['#4d6a4f',105],['#3f5c40',60]].forEach(([c,base])=>{x.fillStyle=c;for(let i=0;i<260;i++){const cx=R()*w,r=14+R()*34,cy=h-base-R()*60;x.beginPath();x.arc(cx,cy,r,0,7);x.fill();x.fillRect(cx-r,cy,2*r,h-cy);}});},[3,1]);
-   const anel=new THREE.Mesh(new THREE.CylinderGeometry(55,55,16,72,1,true),new THREE.MeshBasicMaterial({map:mata,transparent:true,alphaTest:0.5,side:THREE.BackSide,fog:false}));anel.position.y=7.2;G.add(anel);
+   const mata=cvTex(2048,256,(x,w,h)=>{x.clearRect(0,0,w,h);[['#8ea595',150,0.55],['#6f8c72',115,0.8],['#58775a',75,1]].forEach(([c,base,al])=>{x.globalAlpha=al;x.fillStyle=c;for(let i=0;i<150;i++){const cx=R()*w,r=30+R()*70,cy=h-base-R()*40;x.beginPath();x.ellipse(cx,cy,r,r*0.8,0,0,7);x.fill();x.fillRect(cx-r,cy,2*r,h-cy);}});x.globalAlpha=1;},[6,1]);
+   const anel=new THREE.Mesh(new THREE.CylinderGeometry(62,62,8,96,1,true),new THREE.MeshBasicMaterial({map:mata,transparent:true,alphaTest:0.4,side:THREE.BackSide,fog:false}));anel.position.y=2.4;G.add(anel);
    // lago de contorno orgânico
    const cx=-0.6,cz=-15.6,sh=new THREE.Shape();for(let k=0;k<=48;k++){const t=k/48*Math.PI*2,r=1+0.12*Math.sin(3*t+1)+0.07*Math.sin(5*t);const px=cx+Math.cos(t)*3.0*r,pz=cz+Math.sin(t)*2.0*r;k?sh.lineTo(px,-pz):sh.moveTo(px,-pz);}
    const agua=new THREE.Mesh(new THREE.ShapeGeometry(sh,48),new THREE.MeshPhysicalMaterial({color:'#2d5654',roughness:0.05,metalness:0.1,clearcoat:1,clearcoatRoughness:0.02,envMapIntensity:1.6}));agua.rotation.x=-Math.PI/2;agua.position.y=0.025;G.add(agua);
@@ -1049,9 +1049,18 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
    const queda=new THREE.Mesh(new THREE.PlaneGeometry(0.8,1.25),new THREE.MeshBasicMaterial({map:qd,transparent:true,depthWrite:false,opacity:0.9}));queda.position.set(cx+0.3,0.65,cz-1.62);queda.rotation.x=-0.12;queda.renderOrder=4;G.add(queda);
    const esp=cvTex(128,128,(x,w,h)=>{const g=x.createRadialGradient(64,64,4,64,64,62);g.addColorStop(0,'rgba(255,255,255,0.85)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,w,h);});
    const espuma=new THREE.Mesh(new THREE.PlaneGeometry(1.3,0.8),new THREE.MeshBasicMaterial({map:esp,transparent:true,depthWrite:false}));espuma.rotation.x=-Math.PI/2;espuma.position.set(cx+0.3,0.035,cz-1.35);espuma.renderOrder=4;G.add(espuma);
+   const casca=M({map:cvTex(128,256,(x,w,h)=>{x.fillStyle='#5b4a3b';x.fillRect(0,0,w,h);for(let i=0;i<700;i++){x.fillStyle=`rgba(${R()<0.5?30:120},${R()<0.5?24:100},${R()<0.5?18:80},0.35)`;x.fillRect(R()*w,R()*h,1+R()*3,8+R()*30);}},[2,2]),roughness:1});
+   const folhaT=cvTex(256,256,(x,w,h)=>{x.fillStyle='#4d7a34';x.fillRect(0,0,w,h);for(let i=0;i<4000;i++){const g=R();x.fillStyle=g<0.4?'rgba(40,70,28,0.6)':g<0.8?'rgba(110,150,70,0.5)':'rgba(170,200,110,0.45)';x.beginPath();x.ellipse(R()*w,R()*h,2+R()*4,1+R()*2,R()*3,0,7);x.fill();}},[2,2]);
+   const folhas=[M({map:folhaT,color:'#ffffff',roughness:0.9}),M({map:folhaT,color:'#c9dcb3',roughness:0.9}),M({map:folhaT,color:'#9fb98a',roughness:0.9})];
+   const arvore=(x,z,h,sd)=>{const g=new THREE.Group(),rr=rnd(sd);const tr=new THREE.Mesh(new THREE.CylinderGeometry(0.1*h/6,0.2*h/6,h*0.6,10),casca);tr.position.y=h*0.3;g.add(tr);
+     for(let k=0;k<3;k++){const b=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.08,h*0.3,6),casca);const a=k*2.1+rr();b.position.set(Math.cos(a)*0.35,h*0.58,Math.sin(a)*0.35);b.rotation.set(Math.sin(a)*0.6,0,-Math.cos(a)*0.6);g.add(b);}
+     for(let k=0;k<11;k++){const r=h*(0.13+rr()*0.09),geo=new THREE.IcosahedronGeometry(r,2),pa=geo.attributes.position;for(let i=0;i<pa.count;i++){const f=1+(rr()-0.5)*0.28;pa.setXYZ(i,pa.getX(i)*f,pa.getY(i)*f*0.85,pa.getZ(i)*f);}geo.computeVertexNormals();
+       const a=rr()*6.28,d=rr()*h*0.22;const m=new THREE.Mesh(geo,folhas[k%3]);m.position.set(Math.cos(a)*d,h*(0.68+rr()*0.22),Math.sin(a)*d);m.castShadow=false;g.add(m);}
+     g.position.set(x,0,z);g.rotation.y=rr()*6.28;G.add(g);};
+   [[-5.8,-18.5,7,1],[4.8,-20,7.6,2],[12,-6,6.6,3],[-1.5,-23,8,4],[9,-17,6.2,5],[-10,-16,6.8,6],[14,4,7,7],[2,-27,7.5,8],[-6,-26,7,9],[12.5,-12,5.8,10]].forEach(([x,z,h,sd])=>arvore(x,z,h,sd));
    G.userData.tick=()=>{qd.offset.y-=0.035;espuma.scale.setScalar(1+0.06*Math.sin(performance.now()/180));};
    // vegetação: árvores grandes, arbustos, samambaias e flores em volta da fonte e do deck
-   [['jacaranda_tree',-5.8,-18.5,0.3,{h:7}],['jacaranda_tree',4.8,-20.0,2.0,{h:7.6}],['quiver_tree_02',11.0,2.5,0.8,{h:3.4}],['jacaranda_tree',12.0,-6.0,1.2,{h:6.6}],
+   [['quiver_tree_02',11.0,2.5,0.8,{h:3.4}],['quiver_tree_01',9.5,-13.0,2.0,{h:4.2}],['shrub_01',-7.5,-13.5,0.5,{h:2.2}],
     ['shrub_02',-4.0,-14.2,0,{h:1.1}],['shrub_03',3.2,-14.6,1,{h:0.9}],['shrub_03',-2.6,-18.4,2,{h:1.0}],['shrub_02',2.0,-18.0,0.5,{h:1.2}],
     ['fern_02',-3.6,-16.6,0,{h:0.6}],['fern_02',2.7,-16.4,1,{h:0.55}],['fern_02',-1.6,-17.8,2,{h:0.6}],['fern_02',1.0,-17.9,3,{h:0.5}],
     ['flower_gazania',-2.8,-13.2,0,{h:0.25}],['flower_gazania',1.9,-13.3,1,{h:0.25}],['periwinkle_plant',0.4,-13.0,0,{h:0.25}],
@@ -1392,7 +1401,7 @@ function buildSample(){
     p.traverse(m=>{m.name=g.name;if(m.isMesh){m.userData.cat=g.name;m.castShadow=m.receiveShadow=true;}});g.add(p);sampleAssetAdded(p,root);}).catch(e=>console.warn('modelo',n,e));}
   real(gMob,'potted_plant_01',2.5,Y0,3.55,0,{h:1.4});real(gMob,'potted_plant_02',5.5,L1,-3.55,0,{h:0.9});real(gMob,'potted_plant_04',-1.0,Y0+0.9,-3.75,0,{h:0.3});real(gMob,'potted_plant_04',-7.0,L1+0.6,-2.3,0,{h:0.3});
   for(let x=-6.6;x<2.6;x+=1.05)real(gPai,'shrub_04',x,L1+0.96,5.2,x,{h:0.38});
-  real(gPai,'tree_small_02',-5.6,0,-6.3,0.5,{h:4.6});real(gPai,'tree_small_02',6.0,0,-6.0,2.2,{h:4.2});
+  real(gPai,'quiver_tree_01',-5.6,0,-6.3,0.5,{h:4.2});real(gPai,'quiver_tree_01',6.0,0,-6.0,2.2,{h:3.8});
   real(gPai,'quiver_tree_01',-0.6,0,9.4,0.4,{h:2.7});real(gPai,'quiver_tree_02',1.7,0,8.2,1.4,{h:1.5});
   real(gPai,'wild_rooibos_bush',-1.6,0,13.0,0.3,{w:2.2});real(gPai,'wild_rooibos_bush',2.0,0,13.0,0,{w:2.0});real(gPai,'wild_rooibos_bush',6.75,0,1.0,Math.PI/2,{w:1.3});real(gPai,'wild_rooibos_bush',6.75,0,-3.0,Math.PI/2,{w:1.3});
   return root;
