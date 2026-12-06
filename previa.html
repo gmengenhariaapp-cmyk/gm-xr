@@ -946,7 +946,7 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
    // a luz da sala sai das luminárias: focos 3000K reais onde estão os spots
    const spot=(x,z,tx,ty,tz,I,ang)=>{const l=new THREE.SpotLight('#ffd6a6',I,0,ang,0.7,2);l.position.set(x,H-0.01,z);l.target.position.set(tx,ty,tz);G.add(l,l.target);return l;};
    spot(0,0.06,0,TH,0.06,34,0.62);spot(0,-1.5,0,0.4,-1.6,26,0.75);spot(-0.3,-5.6,-0.3,0.3,-5.6,26,0.8);spot(-5.75,-4.2,-6.45,1.2,-4.2,22,0.95);
-   const fill=new THREE.PointLight('#ffdcb4',3,9,1.8);fill.position.set(0,H-0.25,3.8);G.add(fill);}
+   spot(0,4.3,0,0,4.3,24,0.95);}// sem luz escondida: toda luz interna sai de um spot do forro
   // ---------- pilares e vigas em reboco grafite (à esquerda)
   const pl=M({map:plaster,roughness:0.95});
   for(let z=zF+2;z<zB-0.5;z+=3.2){add(rb(0.55,H-0.35,0.7,0.02),pl,-3.6,(H-0.35)/2,z);add(rb(2.6,0.35,0.45,0.02),pl,-4.6,H-0.5,z);}
