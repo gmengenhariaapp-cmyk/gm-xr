@@ -52,7 +52,7 @@ button{cursor:pointer}
   <div class="sp"></div>
   <button class="btn" id="homeBtn" hidden>Início</button>
   <label class="btn" for="file">Abrir modelo</label>
-  <input id="file" type="file" accept=".ifc,.glb,.gltf,.fbx,.obj,.rvt,.rfa,.rte,.rft" hidden>
+  <input id="file" type="file" accept=".ifc,.glb,.gltf,.fbx,.obj,.dae,.3ds,.stl,.skp,.rvt,.rfa,.rte,.rft" hidden>
   <button class="btn pri" id="vrBtn" hidden disabled>Entrar no VR</button>
 </header>
 
@@ -138,7 +138,7 @@ table.props{width:100%;border-collapse:collapse;font-size:13px}table.props td{bo
 
   <div class="pane on" id="p-m">
     <h2 id="mName">Casa exemplo</h2>
-    <p class="small" id="mNote">Modelo de exemplo, gerado pelo próprio app. Abra um IFC ou FBX exportado do Revit para revisar o seu projeto.</p>
+    <p class="small" id="mNote">Modelo de exemplo, gerado pelo próprio app. Abra um IFC ou FBX exportado do Revit, ou um DAE, FBX, OBJ, 3DS ou STL exportado do SketchUp, para revisar o seu projeto.</p>
     <dl class="kv" id="mInfo"></dl>
     <div id="libWrap" style="display:none"><h3>Modelos do projeto</h3><div class="list" id="lib"></div></div>
     <h3>Abrir por link</h3>
@@ -337,9 +337,13 @@ const ext=n=>(n.split('.').pop()||'').toLowerCase();
 async function openBuffer(name,buf){
   const e=ext(name);
   if(['rvt','rfa','rte','rft'].includes(e)){status('Arquivos .'+e+' são fechados da Autodesk. No Revit, use Arquivo › Exportar › IFC (ou FBX) e abra o arquivo exportado aqui.',true,12000);return;}
+  if(e==='skp'){status('Arquivos .skp são fechados da Trimble e não podem ser lidos direto. No SketchUp Pro use Arquivo › Exportar › Modelo 3D e escolha COLLADA (.dae), FBX, OBJ ou 3DS; no SketchUp web (gratuito) exporte em STL. Depois abra o arquivo exportado aqui.',true,15000);return;}
   try{
     let content;
     if(e==='ifc')content=await parseIFC(buf);
+    else if(e==='dae'){const {ColladaLoader}=await import('three/addons/loaders/ColladaLoader.js');content=new ColladaLoader().parse(new TextDecoder().decode(buf),'').scene;}
+    else if(e==='3ds'){const {TDSLoader}=await import('three/addons/loaders/TDSLoader.js');content=new THREE.Group();const t3=new TDSLoader().parse(buf,'');t3.rotation.x=-Math.PI/2;content.add(t3);}
+    else if(e==='stl'){const {STLLoader}=await import('three/addons/loaders/STLLoader.js');const g=new STLLoader().parse(buf);g.computeVertexNormals();content=new THREE.Group();content.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:'#d9d6d0',roughness:0.8})));content.rotation.x=-Math.PI/2;}
     else if(e==='glb'||e==='gltf'){const g=await new Promise((ok,no)=>new GLTFLoader().parse(buf,'',ok,no));content=g.scene;}
     else if(e==='fbx')content=new FBXLoader().parse(buf,'');
     else if(e==='obj')content=new OBJLoader().parse(new TextDecoder().decode(buf));
@@ -886,7 +890,7 @@ const panel=uiSurface('panel',2400,1248,2.5,1.3,2.2,0.06,0.12,(s,x)=>{
   else if(V==='controles'){head('Controles');
     [['Gatilho (apontando a barra)','Escolhe botões e abre modelos'],['Analógico (frente / trás)','Andar para onde você olha'],['Analógico (esquerda / direita)','Virar para a esquerda ou direita'],['Gatilho esquerdo','Teleporte para o piso apontado'],['Gatilho direito','Ação do botão escolhido: medir, apontar ou info'],['Gatilho inferior (grip)','Traz a barra de ferramentas para a sua frente'],['Botão Y','Também mostra / esconde a barra'],['Botão X','Limpar medições'],['Botões A / B','Forros e coberturas / hora do sol'],['No computador','Arrastar gira · roda aproxima · W A S D anda no modo caminhar']].forEach(([a,b],i)=>{const Y=214+i*94;rr(x,X0,Y,1780,80,18,i%2?null:'#eef0f3');txt(x,a,X0+30,Y+41,'600 34px Inter,sans-serif','#1d2228','left',700);txt(x,b,X0+760,Y+41,'500 34px Inter,sans-serif','#4a525c','left',1000);});}
   else{head('Sobre o GM XR');
-    ['Revisão de projetos da GM Engenharia em realidade virtual, rodando direto no Meta Quest.','Abra modelos IFC, GLB, FBX ou OBJ. Do Revit, exporte em IFC (Arquivo › Exportar › IFC).','Para colocar modelos na lista, envie os arquivos para a pasta "modelos" do app e liste-os em modelos/lista.json.','Medições e apontamentos ficam salvos no aparelho e podem ser exportados em CSV.'].forEach((t,i)=>txt(x,t,X0,240+i*90,'500 34px Inter,sans-serif','#3a414a','left',1780));}
+    ['Revisão de projetos da GM Engenharia em realidade virtual, rodando direto no Meta Quest.','Abra modelos IFC, GLB, FBX, OBJ, DAE, 3DS ou STL. Do Revit, exporte em IFC (Arquivo › Exportar › IFC). Do SketchUp, exporte em DAE ou FBX (Arquivo › Exportar › Modelo 3D).','Para colocar modelos na lista, envie os arquivos para a pasta "modelos" do app e liste-os em modelos/lista.json.','Medições e apontamentos ficam salvos no aparelho e podem ser exportados em CSV.'].forEach((t,i)=>txt(x,t,X0,240+i*90,'500 34px Inter,sans-serif','#3a414a','left',1780));}
 });
 function uiRefresh(){try{if(panel.mesh.visible)redraw(panel);if(dock.mesh.visible)redraw(dock);}catch(_){}}
 function openView(v){if(!UI.lobby&&panel.mesh.visible&&UI.view===v){panel.mesh.visible=false;return;}if(!UI.group.visible)showMenu(true,false);UI.view=v;UI.page=0;issueDel=null;panel.mesh.visible=true;redraw(panel);}
