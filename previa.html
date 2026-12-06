@@ -967,6 +967,10 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
   add(new THREE.BoxGeometry(0.1,H,D),M({color:'#d9d7d3',roughness:0.9}),-W/2,H/2,(zF+zB)/2,0,false);
   add(new THREE.BoxGeometry(W,H,0.1),M({color:'#2a2a2c',roughness:0.9}),0,H/2,zB,0,false);
   const sign=cvTex(1024,256,(x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#f07c1e';x.fillRect(0,40,150,150);x.fillStyle='#fff';x.font='700 96px "Inter Tight",Inter,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('GM',75,118);x.textAlign='left';x.fillStyle='#2a2a2c';x.font='700 110px "Inter Tight",Inter,sans-serif';x.fillText('Engenharia',190,120);});
+  {const sign2=cvTex(1024,256,(x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#f07c1e';x.fillRect(0,40,150,150);x.fillStyle='#fff';x.font='700 96px "Inter Tight",Inter,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('GM',75,118);x.textAlign='left';x.fillStyle='#f4f1ea';x.font='700 110px "Inter Tight",Inter,sans-serif';x.fillText('Engenharia',190,120);});
+   const halo=cvTex(512,128,(x,w,h)=>{const g=x.createRadialGradient(w/2,h/2,4,w/2,h/2,w/2);g.addColorStop(0,'rgba(255,214,160,0.35)');g.addColorStop(1,'rgba(255,214,160,0)');x.setTransform(1,0,0,0.25,0,h*0.375);x.fillStyle=g;x.fillRect(0,0,w,h*4);});
+   const hm=add(new THREE.PlaneGeometry(4.6,1.4),new THREE.MeshBasicMaterial({map:halo,transparent:true,depthWrite:false,toneMapped:false}),-0.3,2.15,zB-0.055,Math.PI,false);hm.renderOrder=1;
+   add(new THREE.PlaneGeometry(3.2,0.8),new THREE.MeshBasicMaterial({map:sign2,transparent:true,toneMapped:false}),-0.3,2.15,zB-0.06,Math.PI,false);}
   const sg=add(new THREE.PlaneGeometry(2.4,0.6),new THREE.MeshBasicMaterial({map:sign,transparent:true}),-6.43,2.62,-4.2,Math.PI/2,false);
   // ---------- tapetes
   const rugM=M({map:rugT,roughness:1});const rug1=add(new THREE.PlaneGeometry(4.6,3.4),rugM,0,0.008,-0.4,0,false);rug1.rotation.x=-Math.PI/2;
@@ -1046,8 +1050,11 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
   // ---------- lá fora: jardim arborizado com uma fonte natural (lago de pedras com queda d'água)
   {const ceu=cvTex(16,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#6f9fd6');g.addColorStop(0.42,'#a9c8e6');g.addColorStop(0.5,'#e8eff2');g.addColorStop(1,'#cfd8d2');x.fillStyle=g;x.fillRect(0,0,w,h);});
    const sk=new THREE.Mesh(new THREE.SphereGeometry(75,32,16),new THREE.MeshBasicMaterial({map:ceu,side:THREE.BackSide,fog:false,depthWrite:false}));sk.renderOrder=-5;G.add(sk);
-   const gt=cvTex(512,512,(x,w,h)=>{x.fillStyle='#5f8a3c';x.fillRect(0,0,w,h);for(let i=0;i<26000;i++){const g=100+R()*70|0;x.fillStyle=`rgba(${g-45},${g},${g-70},0.45)`;x.fillRect(R()*w,R()*h,1+R()*2,2+R()*3);}},[60,60]);
-   const gr=new THREE.Mesh(new THREE.CircleGeometry(70,64),M({map:gt,roughness:1}));gr.rotation.x=-Math.PI/2;gr.position.y=-0.02;gr.receiveShadow=true;G.add(gr);
+   // gramado: textura de folhas finas, manchas de tom (verde mais escuro, mais claro e amarelado) e touceiras 3D de grama
+   const gt=cvTex(1024,1024,(x,w,h)=>{x.fillStyle='#55803a';x.fillRect(0,0,w,h);for(let i=0;i<60;i++){const g=x.createRadialGradient(R()*w,R()*h,0,R()*w,R()*h,60+R()*160);const c=R()<0.5?'40,70,28':'120,150,70';g.addColorStop(0,`rgba(${c},0.22)`);g.addColorStop(1,`rgba(${c},0)`);x.fillStyle=g;x.fillRect(0,0,w,h);}
+     for(let i=0;i<70000;i++){const px=R()*w,py=R()*h,L=5+R()*11,a=-Math.PI/2+(R()-0.5)*0.9,g=R();x.strokeStyle=g<0.3?`rgba(38,66,26,0.7)`:g<0.75?`rgba(${80+R()*30|0},${120+R()*30|0},${50+R()*20|0},0.65)`:`rgba(${150+R()*30|0},${170+R()*30|0},${90+R()*20|0},0.55)`;x.lineWidth=0.8+R()*0.8;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(a)*L,py+Math.sin(a)*L);x.stroke();}},[45,45]);
+   const grG=new THREE.PlaneGeometry(140,140,70,70);grG.rotateX(-Math.PI/2);{const p=grG.attributes.position,c=[];for(let i=0;i<p.count;i++){const X=p.getX(i),Z=p.getZ(i),n=0.5+0.25*Math.sin(X*0.21+Math.sin(Z*0.13)*2)+0.18*Math.sin(Z*0.37-X*0.11)+0.1*Math.sin(X*0.9+Z*0.7);const v=0.8+0.3*n;c.push(v*(0.95+0.1*Math.sin(Z*0.17)),v,v*0.92);}grG.setAttribute('color',new THREE.Float32BufferAttribute(c,3));}
+   const gr=new THREE.Mesh(grG,M({map:gt,roughness:1,vertexColors:true}));gr.position.y=-0.02;gr.receiveShadow=true;G.add(gr);
    // mata ao fundo (copas pintadas num anel distante)
    const mata=cvTex(2048,256,(x,w,h)=>{x.clearRect(0,0,w,h);[['#8ea595',150,0.55],['#6f8c72',115,0.8],['#58775a',75,1]].forEach(([c,base,al])=>{x.globalAlpha=al;x.fillStyle=c;for(let i=0;i<150;i++){const cx=R()*w,r=30+R()*70,cy=h-base-R()*40;x.beginPath();x.ellipse(cx,cy,r,r*0.8,0,0,7);x.fill();x.fillRect(cx-r,cy,2*r,h-cy);}});x.globalAlpha=1;},[6,1]);
    const anel=new THREE.Mesh(new THREE.CylinderGeometry(62,62,8,96,1,true),new THREE.MeshBasicMaterial({map:mata,transparent:true,alphaTest:0.4,side:THREE.BackSide,fog:false}));anel.position.y=2.4;G.add(anel);
@@ -1130,6 +1137,33 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
    // mata fechada ao fundo: muitas copas em volta, numa única malha
    {const rr=rnd(91),gs=[];for(let i=0;i<110;i++){const a=rr()*6.283,d=27+rr()*22,px=Math.cos(a)*d,pz=Math.sin(a)*d,h=8+rr()*8;const c0=V(px,h*0.7,pz);const pts=[];for(let k=0;k<3;k++)pts.push(V(px+(rr()-0.5)*3,h*(0.55+rr()*0.35),pz+(rr()-0.5)*3));cards(gs,c0,pts,4,h*0.18,h*0.42,rr,0.85);}
     G.add(new THREE.Mesh(mergeG(gs),mMata));}
+   // ---------- touceiras de grama 3D (uma só malha instanciada) e canteiros com plantas junto às vidraças
+   {const rr=rnd(123),bl=cvTex(128,128,(x,w,h)=>{x.clearRect(0,0,w,h);for(let i=0;i<46;i++){const bx=10+R()*108,L=60+R()*66,cv=(R()-0.5)*40,g=R();x.strokeStyle=g<0.35?'#3c6a2a':g<0.8?'#5f9440':'#8fb85e';x.lineWidth=2+R()*2.5;x.beginPath();x.moveTo(bx,h);x.quadraticCurveTo(bx+cv*0.3,h-L*0.6,bx+cv,h-L);x.stroke();}});
+    const tg=[];for(let k=0;k<3;k++){const g=new THREE.PlaneGeometry(0.34,0.15);g.translate(0,0.07,0);g.rotateY(k*Math.PI/3);const n=g.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);tg.push(g);}
+    const tufo=mergeG(tg),tm=new THREE.MeshStandardMaterial({map:bl,alphaTest:0.45,side:THREE.DoubleSide,roughness:0.9}),N=9000,im=new THREE.InstancedMesh(tufo,tm,N),mt=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),ps=new THREE.Vector3(),col=new THREE.Color();
+    let k=0;const livre=(x,z)=>{if(x<6.7&&z>-10.3)return false;const dx=(x-cx)/(RX*1.18),dz=(z-cz)/(RZ*1.18);if(dx*dx+dz*dz<1)return false;if(Math.abs(x-(cx+0.3))<1.7&&z<cz-RZ+0.4&&z>cz-RZ-1.6)return false;return true;};
+    while(k<N){const x=-14+rr()*32,z=-28+rr()*38;if(!livre(x,z))continue;const d=Math.hypot(x+0.3,z+4);if(rr()<Math.min(0.85,(d-6)/22))continue;const s=0.7+rr()*0.8;ps.set(x,-0.02,z);q.setFromAxisAngle(UP,rr()*6.28);sc.set(s,s*(0.7+rr()*0.5),s);mt.compose(ps,q,sc);im.setMatrixAt(k,mt);col.setRGB(0.8+rr()*0.3,0.85+rr()*0.25,0.75+rr()*0.25);im.setColorAt(k,col);k++;}
+    im.castShadow=false;G.add(im);
+    // canteiros: borda de pedra portuguesa clara, terra escura, arbustos baixos, folhagens de folha grande e flores
+    const terra=M({color:'#3a2c20',roughness:1}),borda=M({color:'#d8d2c6',roughness:0.85});
+    const canteiro=(x0,x1,z0,z1)=>{const add2=(g,m,x,y,z)=>{const e=new THREE.Mesh(g,m);e.position.set(x,y,z);G.add(e);};add2(new THREE.BoxGeometry(x1-x0,0.06,z1-z0),terra,(x0+x1)/2,0.0,(z0+z1)/2);
+      [[x0,x1,z0,z0],[x0,x1,z1,z1],[x0,x0,z0,z1],[x1,x1,z0,z1]].forEach(([a,b,c,d])=>add2(new THREE.BoxGeometry(Math.max(0.08,b-a+0.08),0.12,Math.max(0.08,d-c+0.08)),borda,(a+b)/2,0.04,(c+d)/2));};
+    canteiro(-6.4,4.0,-11.5,-10.45);canteiro(6.75,7.9,-9.6,6.6);
+    // arbustos baixos (cachos de folhas) – uma malha
+    const ab=[],pts=[];for(let x=-6;x<3.8;x+=0.9+rr()*0.4)pts.push([x,-11.0+(rr()-0.5)*0.3,0.5+rr()*0.25]);for(let z=-9.2;z<6.3;z+=0.9+rr()*0.4)pts.push([7.32+(rr()-0.5)*0.3,z,0.5+rr()*0.25]);
+    pts.forEach(([x,z,s],i)=>{if(i%3===1)return;cards(ab,V(x,s*0.5,z),[V(x,s*0.55,z)],12,s*0.55,s*0.6,rr,0.95);});G.add(new THREE.Mesh(mergeG(ab),mFolha2));
+    // folhagem de folha grande (tipo filodendro / costela-de-adão)
+    const fl=cvTex(256,256,(x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#2f5a26';x.beginPath();x.moveTo(128,250);x.bezierCurveTo(10,210,0,60,128,8);x.bezierCurveTo(256,60,246,210,128,250);x.fill();x.globalCompositeOperation='destination-out';for(let k=0;k<6;k++){const y=60+k*28;[-1,1].forEach(sg=>{x.beginPath();x.ellipse(128+sg*(70+k*4),y,30,6,sg*0.5,0,7);x.fill();});}x.globalCompositeOperation='source-over';
+      x.strokeStyle='rgba(150,190,110,0.6)';x.lineWidth=3;x.beginPath();x.moveTo(128,245);x.lineTo(128,14);x.stroke();x.lineWidth=1.5;for(let k=0;k<9;k++){const y=40+k*22;x.beginPath();x.moveTo(128,y+18);x.lineTo(40,y);x.moveTo(128,y+18);x.lineTo(216,y);x.stroke();}});
+    const flM=new THREE.MeshStandardMaterial({map:fl,alphaTest:0.5,side:THREE.DoubleSide,roughness:0.45,vertexColors:true}),fg=[];
+    pts.forEach(([x,z],i)=>{if(i%3!==1)return;for(let k=0;k<7;k++){const a=k/7*6.28+rr()*0.5,s=0.45+rr()*0.25,g=new THREE.PlaneGeometry(s,s*1.1,1,4);const p=g.attributes.position;for(let j=0;j<p.count;j++){const t=(p.getY(j)+s*0.55)/(s*1.1);p.setZ(j,-t*t*0.18);}
+      g.translate(0,s*0.55,0);g.rotateX(-0.9-rr()*0.4);g.translate(0,0.25+rr()*0.35,0);g.rotateY(a);g.translate(x,0,z);g.setAttribute('color',new THREE.Float32BufferAttribute(new Array(p.count*3).fill(0.85+rr()*0.25),3));fg.push(g);}});
+    G.add(new THREE.Mesh(mergeG(fg),flM));
+    // flores rasteiras (tufos coloridos) nos canteiros e em volta da fonte
+    const flor=c=>cvTex(128,128,(x,w,h)=>{x.clearRect(0,0,w,h);for(let i=0;i<26;i++){const bx=10+R()*108;x.strokeStyle='#4e7d36';x.lineWidth=2;x.beginPath();x.moveTo(bx,h);x.lineTo(bx+(R()-0.5)*20,h-40-R()*50);x.stroke();}for(let i=0;i<34;i++){const fx=12+R()*104,fy=12+R()*60,s=4+R()*5;x.fillStyle=c[(R()*c.length)|0];for(let k=0;k<5;k++){x.beginPath();x.arc(fx+Math.cos(k*1.26)*s*0.7,fy+Math.sin(k*1.26)*s*0.7,s*0.6,0,7);x.fill();}x.fillStyle='#f3d34a';x.beginPath();x.arc(fx,fy,s*0.35,0,7);x.fill();}});
+    [[['#e0405a','#c8304a','#f06a7a'],1],[['#f2b52a','#f7cc4a','#e89a20'],2],[['#9b6ad0','#b58ae0','#7f4fb8'],3],[['#ffffff','#f3efe6'],4]].forEach(([cs,sd])=>{const n=260,fm=new THREE.InstancedMesh(tufo,new THREE.MeshStandardMaterial({map:flor(cs),alphaTest:0.45,side:THREE.DoubleSide,roughness:0.8}),n),r2=rnd(400+sd);
+      for(let i=0;i<n;i++){let x,z;const w=r2();if(w<0.45){x=-6.2+r2()*10;z=-11.35+r2()*0.8;}else if(w<0.8){x=6.9+r2()*0.85;z=-9.4+r2()*15.8;}else{const a=r2()*6.28,rr2=1.25+r2()*0.25;x=cx+Math.cos(a)*RX*rr2;z=cz+Math.sin(a)*RZ*rr2;}
+        const s=0.6+r2()*0.6;ps.set(x,0.02,z);q.setFromAxisAngle(UP,r2()*6.28);sc.set(s,s,s);mt.compose(ps,q,sc);fm.setMatrixAt(i,mt);}G.add(fm);});}
    G.userData.tick=()=>{const t=performance.now()/1000;qd.offset.y=t*1.6;ond.offset.set(t*0.025,t*0.018);espumas.forEach((e,k)=>{e.rotation.z=t*0.3*(k%2?1:-1);e.scale.setScalar(1+0.08*Math.sin(t*4+k*2));});};
    // vegetação: árvores grandes, arbustos, samambaias e flores em volta da fonte e do deck
    [['shrub_01',-7.8,-14.5,0.5,{h:2.2}],['shrub_01',7.2,-8.5,1.5,{h:2.0}],
