@@ -993,18 +993,21 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
   ].forEach(([u,x,z,ry,w,op])=>placeAsset(G,u,x,z,ry,w,op));
   // ---------- enfeites nas prateleiras (tampos a 0,13 / 0,64 / 1,15 / 1,65 m), Poly Haven CC0
   // ---------- estante sob medida na parede da esquerda: madeira clara, montantes pretos, fundo ripado e LED sob cada prateleira
-  {const L=[0.135,0.641,1.147,1.653,2.16],z0=-7.15,z1=-1.25,nb=6,bw=(z1-z0)/nb,dp=0.4,xb=-6.45,xc=xb+dp/2;
+  const estante=(z0,z1,nb,livros,caixas)=>{const L=[0.135,0.641,1.147,1.653,2.16],bw=(z1-z0)/nb,dp=0.4,xb=-6.45,xc=xb+dp/2;
    const mad=M({color:'#cfae86',roughness:0.55}),met=M({color:'#1b1c1e',roughness:0.4,metalness:0.6}),fundo=M({color:'#e9e4dc',roughness:0.9}),ledE=new THREE.MeshBasicMaterial({color:'#ffe2bb',toneMapped:false});
    add(new THREE.BoxGeometry(0.02,L[4]+0.03,z1-z0),fundo,xb+0.01,(L[4]+0.03)/2,(z0+z1)/2,0,false);
-   for(let k=0;k<26;k++)add(new THREE.BoxGeometry(0.012,L[4]-0.1,0.03),mad,xb+0.026,(L[4]-0.1)/2+0.1,z0+0.11+k*((z1-z0-0.22)/25),0,false);
+   const nr=Math.round((z1-z0)/0.23);for(let k=0;k<=nr;k++)add(new THREE.BoxGeometry(0.012,L[4]-0.1,0.03),mad,xb+0.026,(L[4]-0.1)/2+0.1,z0+0.11+k*((z1-z0-0.22)/nr),0,false);
    add(new THREE.BoxGeometry(dp-0.04,0.1,z1-z0),met,xc,0.05,(z0+z1)/2,0,false);
    L.forEach((y,i)=>{if(i===0)return;add(new THREE.BoxGeometry(dp,0.03,z1-z0),mad,xc,y-0.015,(z0+z1)/2);if(i<4)add(new THREE.BoxGeometry(0.012,0.006,z1-z0-0.1),ledE,xc+dp/2-0.06,y-0.033,(z0+z1)/2,0,false);});
    add(new THREE.BoxGeometry(dp,0.03,z1-z0),mad,xc,0.12,(z0+z1)/2);
    for(let k=0;k<=nb;k++)add(new THREE.BoxGeometry(dp,L[4],0.025),met,xc,L[4]/2,z0+k*bw,0,false);
    // livros e caixas nas baias livres
    const cores=['#e8e2d6','#b9b2a6','#7d766c','#cfae86','#3e3c39','#d9cfc0'];
-   [[0,1],[0,3],[2,0],[2,2],[4,1],[4,3],[0,0],[4,2]].forEach(([b,lv],j)=>{const z=z0+b*bw+0.08+(j%2)*0.45;const n=4+(j%3);for(let q=0;q<n;q++){const h=0.2+((q*37+j*11)%9)/100;add(new THREE.BoxGeometry(0.22,h,0.035),M({color:cores[(q+j)%6],roughness:0.8}),xc-0.02,L[lv]+h/2,z+q*0.04,0,false);}});
-   [[0,2],[2,3],[4,0]].forEach(([b,lv])=>add(new THREE.BoxGeometry(0.3,0.18,0.3),M({color:'#efe9df',roughness:0.85}),xc,L[lv]+0.09,z0+b*bw+bw*0.7,0,false));}
+   livros.forEach(([b,lv,cheio],j)=>{const z=z0+b*bw+0.06+(cheio?0:(j%2)*0.45);const n=cheio?Math.floor((bw-0.12)/0.042):4+(j%3);for(let q=0;q<n;q++){const h=0.2+((q*37+j*11)%9)/100;add(new THREE.BoxGeometry(0.22,h,0.035),M({color:cores[(q+j)%6],roughness:0.8}),xc-0.02,L[lv]+h/2,z+q*0.04,0,false);}});
+   caixas.forEach(([b,lv])=>add(new THREE.BoxGeometry(0.3,0.18,0.3),M({color:'#efe9df',roughness:0.85}),xc,L[lv]+0.09,z0+b*bw+bw*0.7,0,false));};
+  estante(-7.15,-1.25,6,[[0,1],[0,3],[2,0],[2,2],[4,1],[4,3],[0,0],[4,2]],[[0,2],[2,3],[4,0]]);
+  // segunda estante, de livros, na parede branca à frente da primeira
+  {const lv=[];for(let b=0;b<4;b++)for(let l=0;l<4;l++)if(!((b+l)%3===2))lv.push([b,l,1]);estante(0.3,4.3,4,lv,[[0,2],[1,0],[2,3],[3,1]].filter(([b,l])=>(b+l)%3===2));}
   {const L=[0.135,0.641,1.147,1.653],xs=-6.05,SZ={'-1.6':-5.675,'0.3':-3.708,'2.2':-1.742};
    [[-1.6,3,-0.27,'ceramic_vase_01',{h:0.3}],[-1.6,3,0.2,'book_encyclopedia_set_01',{w:0.42}],
     [-1.6,2,-0.25,'standing_picture_frame_01',{h:0.25},0.15],[-1.6,2,0.25,'potted_plant_04',{h:0.3}],
@@ -1048,21 +1051,48 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
    // mata ao fundo (copas pintadas num anel distante)
    const mata=cvTex(2048,256,(x,w,h)=>{x.clearRect(0,0,w,h);[['#8ea595',150,0.55],['#6f8c72',115,0.8],['#58775a',75,1]].forEach(([c,base,al])=>{x.globalAlpha=al;x.fillStyle=c;for(let i=0;i<150;i++){const cx=R()*w,r=30+R()*70,cy=h-base-R()*40;x.beginPath();x.ellipse(cx,cy,r,r*0.8,0,0,7);x.fill();x.fillRect(cx-r,cy,2*r,h-cy);}});x.globalAlpha=1;},[6,1]);
    const anel=new THREE.Mesh(new THREE.CylinderGeometry(62,62,8,96,1,true),new THREE.MeshBasicMaterial({map:mata,transparent:true,alphaTest:0.4,side:THREE.BackSide,fog:false}));anel.position.y=2.4;G.add(anel);
-   // lago de contorno orgânico
-   const cx=-0.6,cz=-15.6,sh=new THREE.Shape();for(let k=0;k<=48;k++){const t=k/48*Math.PI*2,r=1+0.12*Math.sin(3*t+1)+0.07*Math.sin(5*t);const px=cx+Math.cos(t)*3.0*r,pz=cz+Math.sin(t)*2.0*r;k?sh.lineTo(px,-pz):sh.moveTo(px,-pz);}
-   const agua=new THREE.Mesh(new THREE.ShapeGeometry(sh,48),new THREE.MeshPhysicalMaterial({color:'#2d5654',roughness:0.05,metalness:0.1,clearcoat:1,clearcoatRoughness:0.02,envMapIntensity:1.6}));agua.rotation.x=-Math.PI/2;agua.position.y=0.025;G.add(agua);
-   const fundo=new THREE.Mesh(new THREE.ShapeGeometry(sh,48),M({color:'#3b3226',roughness:1}));fundo.rotation.x=-Math.PI/2;fundo.position.y=-0.01;G.add(fundo);
-   // pedras com musgo no contorno e a queda d'água ao fundo
-   for(let k=0;k<16;k++){const t=k/16*Math.PI*2+0.2,r=1.06+0.12*Math.sin(3*t+1)+0.07*Math.sin(5*t);const n=['rock_moss_set_01','rock_07','rock_09','rock_moss_set_02'][k%4];
-     placeAsset(G,PH(n),cx+Math.cos(t)*3.0*r,cz+Math.sin(t)*2.0*r,t*1.7,0,{h:0.22+R()*0.3,y:-0.06});}
-   placeAsset(G,PH('boulder_01'),cx+0.3,cz-2.35,0.4,0,{h:1.5});placeAsset(G,PH('boulder_01'),cx-1.3,cz-2.1,2.2,0,{h:0.9});placeAsset(G,PH('rock_moss_set_02'),cx+1.6,cz-2.0,1,0,{h:0.6});
-   const qd=cvTex(64,256,(x,w,h)=>{x.clearRect(0,0,w,h);for(let i=0;i<220;i++){x.fillStyle=`rgba(${215+R()*40|0},${235+R()*20|0},255,${0.25+R()*0.5})`;x.fillRect(R()*w,R()*h,1+R()*3,10+R()*40);}},[2,1]);
-   const queda=new THREE.Mesh(new THREE.PlaneGeometry(0.8,1.25),new THREE.MeshBasicMaterial({map:qd,transparent:true,depthWrite:false,opacity:0.9}));queda.position.set(cx+0.3,0.65,cz-1.62);queda.rotation.x=-0.12;queda.renderOrder=4;G.add(queda);
-   const esp=cvTex(128,128,(x,w,h)=>{const g=x.createRadialGradient(64,64,4,64,64,62);g.addColorStop(0,'rgba(255,255,255,0.85)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,w,h);});
-   const espuma=new THREE.Mesh(new THREE.PlaneGeometry(1.3,0.8),new THREE.MeshBasicMaterial({map:esp,transparent:true,depthWrite:false}));espuma.rotation.x=-Math.PI/2;espuma.position.set(cx+0.3,0.035,cz-1.35);espuma.renderOrder=4;G.add(espuma);
-   // ---------- arborização: árvores tropicais, ipês e palmeiras com folhagem em camadas (cachos de folhas recortados), leves para o Quest
    const mergeG=gs=>{const P=[],N=[],U=[],C=[];for(const g0 of gs){const g=g0.index?g0.toNonIndexed():g0;const p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv,c=g.attributes.color;for(let i=0;i<p.count;i++){P.push(p.getX(i),p.getY(i),p.getZ(i));N.push(n.getX(i),n.getY(i),n.getZ(i));U.push(u?u.getX(i):0,u?u.getY(i):0);C.push(c?c.getX(i):1,c?c.getY(i):1,c?c.getZ(i):1);}}
      const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(P,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));o.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));o.setAttribute('color',new THREE.Float32BufferAttribute(C,3));return o;};
+   // ---------- fonte natural: lago com fundo de seixos, margem de pedras com musgo, cascata sobre rochas, ninfeias
+   const cx=-0.6,cz=-15.6,RX=3.0,RZ=2.0,borda=t=>1+0.12*Math.sin(3*t+1)+0.07*Math.sin(5*t);
+   const sh=new THREE.Shape();for(let k=0;k<=64;k++){const t=k/64*Math.PI*2,r=borda(t);const px=cx+Math.cos(t)*RX*r,pz=cz+Math.sin(t)*RZ*r;k?sh.lineTo(px,-pz):sh.moveTo(px,-pz);}
+   // fundo em bacia (mais fundo no meio) com seixos e lodo
+   const seixo=cvTex(512,512,(x,w,h)=>{x.fillStyle='#4a4234';x.fillRect(0,0,w,h);for(let i=0;i<900;i++){const g=70+R()*70|0;x.fillStyle=`rgb(${g+8},${g},${g-14})`;x.beginPath();x.ellipse(R()*w,R()*h,3+R()*9,2+R()*6,R()*3,0,7);x.fill();}for(let i=0;i<40;i++){const gg=x.createRadialGradient(R()*w,R()*h,0,R()*w,R()*h,40+R()*60);gg.addColorStop(0,'rgba(50,70,30,0.35)');gg.addColorStop(1,'rgba(50,70,30,0)');x.fillStyle=gg;x.fillRect(0,0,w,h);}},[3,3]);
+   const bg=new THREE.ShapeGeometry(sh,64);{const p=bg.attributes.position,u=bg.attributes.uv;for(let i=0;i<p.count;i++){const dx=(p.getX(i)-cx)/RX,dz=(-p.getY(i)-cz)/RZ,d=Math.min(1,Math.hypot(dx,dz));p.setZ(i,-0.45*(1-d*d));u.setXY(i,p.getX(i)/2,p.getY(i)/2);}bg.computeVertexNormals();}
+   const fundo=new THREE.Mesh(bg,M({map:seixo,roughness:0.9}));fundo.rotation.x=-Math.PI/2;fundo.position.y=-0.02;G.add(fundo);
+   // água: reflexo, transparência e ondulação animada
+   const ond=cvTex(256,256,(x,w,h)=>{const id=x.createImageData(w,h),d=id.data,H=(a,b)=>Math.sin(a*0.11+Math.sin(b*0.07)*2)*Math.cos(b*0.13+Math.sin(a*0.05)*1.5)+0.5*Math.sin((a+b)*0.21)+0.3*Math.sin(a*0.37-b*0.29);
+     for(let j=0;j<h;j++)for(let i=0;i<w;i++){const dx=H(i+1,j)-H(i-1,j),dy=H(i,j+1)-H(i,j-1),k=(j*w+i)*4;d[k]=128+dx*55;d[k+1]=128+dy*55;d[k+2]=255;d[k+3]=255;}x.putImageData(id,0,0);},[3,3]);ond.colorSpace=THREE.NoColorSpace;
+   const ag=new THREE.ShapeGeometry(sh,64);{const p=ag.attributes.position,u=ag.attributes.uv;for(let i=0;i<p.count;i++)u.setXY(i,p.getX(i)/1.6,p.getY(i)/1.6);}
+   const aguaM=new THREE.MeshPhysicalMaterial({color:'#24423d',roughness:0.06,metalness:0,clearcoat:1,clearcoatRoughness:0.04,normalMap:ond,normalScale:new THREE.Vector2(0.35,0.35),envMapIntensity:1.8,transparent:true,opacity:0.82,depthWrite:false});
+   const agua=new THREE.Mesh(ag,aguaM);agua.rotation.x=-Math.PI/2;agua.position.y=0.02;agua.renderOrder=2;G.add(agua);
+   // pedras feitas no app (forma irregular, musgo nas faces de cima)
+   const pedraT=cvTex(256,256,(x,w,h)=>{x.fillStyle='#8b8579';x.fillRect(0,0,w,h);for(let i=0;i<3000;i++){const g=90+R()*90|0;x.fillStyle=`rgba(${g},${g-4},${g-12},0.5)`;x.fillRect(R()*w,R()*h,1+R()*3,1+R()*3);}for(let i=0;i<30;i++){x.strokeStyle='rgba(60,56,50,0.35)';x.lineWidth=1+R();x.beginPath();x.moveTo(R()*w,R()*h);x.lineTo(R()*w,R()*h);x.stroke();}},[2,2]);
+   const pedraM=M({map:pedraT,roughness:0.92,vertexColors:true}),pedraGs=[],pr=rnd(55);
+   const pedra=(x,y,z,sx,sy,sz,ry,musgo=1)=>{const g=new THREE.IcosahedronGeometry(1,3),p=g.attributes.position,o=pr()*100;const col=[];
+     for(let i=0;i<p.count;i++){const vx=p.getX(i),vy=p.getY(i),vz=p.getZ(i);const n=1+0.22*Math.sin(vx*2.3+o)*Math.cos(vz*2.1+o*0.7)+0.12*Math.sin(vy*4.1+vx*3.3+o)+0.06*Math.sin(vz*7.3+vy*5.1);const fy=vy<-0.2?-0.2+(vy+0.2)*0.3:vy;p.setXYZ(i,vx*n,fy*n,vz*n);}
+     g.computeVertexNormals();const nn=g.attributes.normal;for(let i=0;i<p.count;i++){const up=Math.max(0,nn.getY(i)),m=musgo*Math.min(1,Math.max(0,(up-0.55)*2.5))*(0.6+0.4*Math.sin(p.getX(i)*9+o));const sh=0.78+0.3*up;col.push((1-m)*sh+m*0.42*sh,(1-m)*sh+m*0.62*sh,(1-m)*sh+m*0.28*sh);}
+     g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.scale(sx,sy,sz);g.rotateY(ry);g.translate(x,y,z);pedraGs.push(g);};
+   for(let k=0;k<30;k++){const t=k/30*Math.PI*2+pr()*0.12,r=borda(t)*(1.0+pr()*0.06),s=0.22+pr()*0.28;if(Math.sin(t)<-0.55&&Math.abs(Math.cos(t))<0.5)continue;pedra(cx+Math.cos(t)*RX*r,0.03,cz+Math.sin(t)*RZ*r,s*1.3,s*0.7,s,pr()*6.28);}
+   // rochedo da cascata, ao fundo do lago
+   const fx=cx+0.3,fz=cz-RZ-0.35;
+   pedra(fx,0.1,fz-0.75,1.15,1.05,0.8,0.3);pedra(fx-1.05,0.05,fz-0.1,0.85,0.75,0.75,1.2);pedra(fx+1.1,0.05,fz-0.05,0.9,0.7,0.7,2.1);pedra(fx-0.45,0.55,fz-0.55,0.65,0.6,0.55,0.8);pedra(fx+0.5,0.6,fz-0.6,0.6,0.55,0.5,2.6);
+   pedra(fx,1.05,fz-0.45,0.62,0.22,0.5,0.1,1.4);pedra(fx-0.55,0.15,fz+0.55,0.42,0.3,0.36,1);pedra(fx+0.6,0.12,fz+0.5,0.4,0.28,0.34,2);
+   G.add(new THREE.Mesh(mergeG(pedraGs.map(g=>{if(!g.attributes.uv)return g;const u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*2,u.getY(i));return g;})),pedraM));
+   // queda d'água: lâmina que sai da borda da pedra, faz a curva e cai, com fios de água e espuma na base
+   const qd=cvTex(128,512,(x,w,h)=>{x.clearRect(0,0,w,h);for(let i=0;i<520;i++){const v=200+R()*55|0;x.fillStyle=`rgba(${v-20},${v},255,${0.12+R()*0.4})`;x.fillRect(R()*w,R()*h,1+R()*2.5,20+R()*70);}},[1,1]);qd.wrapT=THREE.RepeatWrapping;
+   const qg=new THREE.PlaneGeometry(0.62,1,6,16);{const p=qg.attributes.position;for(let i=0;i<p.count;i++){const t=0.5-p.getY(i),xx=p.getX(i);const fwd=0.18*Math.sqrt(t)+0.05*t,yy=1.08-1.08*t*t*0.98-t*0.1;p.setXYZ(i,xx*(1-0.12*t)+0.03*Math.sin(t*9+xx*7),yy,fwd);}qg.computeVertexNormals();}
+   const quedaM=new THREE.MeshStandardMaterial({map:qd,transparent:true,depthWrite:false,roughness:0.2,color:'#dfeef2',emissive:'#203238',side:THREE.DoubleSide});
+   const queda=new THREE.Mesh(qg,quedaM);queda.position.set(fx,0,fz+0.08);queda.renderOrder=4;G.add(queda);
+   const esp=cvTex(256,256,(x,w,h)=>{x.clearRect(0,0,w,h);for(let i=0;i<700;i++){const a=R()*6.28,r=Math.pow(R(),0.7)*115;x.fillStyle=`rgba(255,255,255,${(0.25+R()*0.5)*(1-r/120)})`;x.beginPath();x.arc(128+Math.cos(a)*r,128+Math.sin(a)*r*0.7,1.5+R()*4,0,7);x.fill();}});
+   const espM=new THREE.MeshBasicMaterial({map:esp,transparent:true,depthWrite:false,opacity:0.85}),espumas=[];
+   [[0,0.25,1.1],[0.25,0.55,0.8],[-0.3,0.5,0.7]].forEach(([dx,dz,s])=>{const e=new THREE.Mesh(new THREE.PlaneGeometry(s,s*0.8),espM);e.rotation.x=-Math.PI/2;e.position.set(fx+dx,0.035,fz+dz);e.renderOrder=5;G.add(e);espumas.push(e);});
+   // ninfeias (folhas redondas com corte) e algumas flores
+   const nf=cvTex(128,128,(x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#4f7d34';x.beginPath();x.moveTo(64,64);x.arc(64,64,60,0.15,Math.PI*2-0.15);x.closePath();x.fill();x.strokeStyle='rgba(150,190,90,0.5)';for(let k=0;k<12;k++){x.beginPath();x.moveTo(64,64);x.lineTo(64+Math.cos(0.3+k*0.5)*56,64+Math.sin(0.3+k*0.5)*56);x.stroke();}});
+   const nfM=new THREE.MeshStandardMaterial({map:nf,alphaTest:0.5,roughness:0.5,side:THREE.DoubleSide});
+   [[-1.6,0.4,0.32],[-1.2,0.9,0.26],[-1.9,0.9,0.22],[1.4,0.6,0.3],[1.1,1.0,0.24],[-0.8,-0.5,0.2],[0.4,0.9,0.25]].forEach(([dx,dz,s],i)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(s*2,s*2),nfM);m.rotation.set(-Math.PI/2,0,i*1.3);m.position.set(cx+dx,0.03,cz+dz);G.add(m);});
+   [[-1.4,0.65],[1.25,0.8]].forEach(([dx,dz])=>{const f=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.08,8,1,true),M({color:'#f4d7e6',roughness:0.6,side:THREE.DoubleSide}));f.rotation.x=Math.PI;f.position.set(cx+dx,0.07,cz+dz);G.add(f);});
+   // ---------- arborização: árvores tropicais, ipês e palmeiras com folhagem em camadas (cachos de folhas recortados), leves para o Quest
    const folha=(x,cx,cy,L,W,a,c)=>{x.save();x.translate(cx,cy);x.rotate(a);x.fillStyle=c;x.beginPath();x.moveTo(0,0);x.quadraticCurveTo(W,L*0.45,0,L);x.quadraticCurveTo(-W,L*0.45,0,0);x.fill();x.strokeStyle='rgba(225,240,190,0.35)';x.lineWidth=1;x.beginPath();x.moveTo(0,2);x.lineTo(0,L-3);x.stroke();x.restore();};
    const cacho=(pal,flor)=>{const t=cvTex(512,512,(x,w,h)=>{x.clearRect(0,0,w,h);const r=rnd(flor?77:33);
        for(let i=0;i<(flor?150:430);i++){const rr=Math.sqrt(r())*200,a=r()*6.283,cx=256+Math.cos(a)*rr,cy=262+Math.sin(a)*rr*0.86;const sh=0.55+0.45*(1-(cy-60)/400);const c=pal[(r()*pal.length)|0];
@@ -1100,7 +1130,7 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
    // mata fechada ao fundo: muitas copas em volta, numa única malha
    {const rr=rnd(91),gs=[];for(let i=0;i<110;i++){const a=rr()*6.283,d=27+rr()*22,px=Math.cos(a)*d,pz=Math.sin(a)*d,h=8+rr()*8;const c0=V(px,h*0.7,pz);const pts=[];for(let k=0;k<3;k++)pts.push(V(px+(rr()-0.5)*3,h*(0.55+rr()*0.35),pz+(rr()-0.5)*3));cards(gs,c0,pts,4,h*0.18,h*0.42,rr,0.85);}
     G.add(new THREE.Mesh(mergeG(gs),mMata));}
-   G.userData.tick=()=>{qd.offset.y-=0.035;espuma.scale.setScalar(1+0.06*Math.sin(performance.now()/180));};
+   G.userData.tick=()=>{const t=performance.now()/1000;qd.offset.y=-t*1.6;ond.offset.set(t*0.025,t*0.018);espumas.forEach((e,k)=>{e.rotation.z=t*0.3*(k%2?1:-1);e.scale.setScalar(1+0.08*Math.sin(t*4+k*2));});};
    // vegetação: árvores grandes, arbustos, samambaias e flores em volta da fonte e do deck
    [['shrub_01',-7.8,-14.5,0.5,{h:2.2}],['shrub_01',7.2,-8.5,1.5,{h:2.0}],
     ['shrub_02',-4.0,-14.2,0,{h:1.1}],['shrub_03',3.2,-14.6,1,{h:0.9}],['shrub_03',-2.6,-18.4,2,{h:1.0}],['shrub_02',2.0,-18.0,0.5,{h:1.2}],
