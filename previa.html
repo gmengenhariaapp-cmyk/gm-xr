@@ -926,7 +926,7 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
       const id=x.getImageData(0,0,w,h),d=id.data;for(let i=0;i<d.length;i+=4){const n=(R()-0.5)*5;d[i]+=n;d[i+1]+=n;d[i+2]+=n;}x.putImageData(id,0,0);});
   const marbleBump=cvTex(1024,1024,(x,w,h)=>{x.fillStyle='#808080';x.fillRect(0,0,w,h);for(let i=0;i<9000;i++){x.fillStyle=`rgba(${R()<0.5?0:255},${R()<0.5?0:255},${R()<0.5?0:255},0.035)`;x.fillRect(R()*w,R()*h,1+R()*2,1+R()*2);}});marbleBump.colorSpace=THREE.NoColorSpace;
   // ---------- piso de madeira escura; forro de gesso com rebaixo, sanca de luz indireta e rasgos de LED 3000K
-  const fl=add(new THREE.PlaneGeometry(W,D),M({map:oak,roughness:0.42,envMapIntensity:0.9}),0,0,(zF+zB)/2,0,false);fl.rotation.x=-Math.PI/2;
+  const fl=add(new THREE.PlaneGeometry(W,D),M({map:oak,roughness:0.78,envMapIntensity:0.18}),0,0,(zF+zB)/2,0,false);fl.rotation.x=-Math.PI/2;
   const gesso=M({color:'#f4f2ee',roughness:0.95});add(new THREE.BoxGeometry(W,0.2,D),M({color:'#141414',roughness:1}),0,-0.101,(zF+zB)/2,0,false);
   G.userData.box={x0:-6.2,x1:3.8,z0:zF+0.3,z1:zB-0.3,y0:0.25,y1:H-0.3};
   const black=M({color:'#141517',roughness:0.45,metalness:0.6});
