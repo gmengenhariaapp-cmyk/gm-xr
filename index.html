@@ -288,7 +288,7 @@ function floorAt(x,z,fromY){const h=cast(new THREE.Vector3(x,fromY??(S.bbox.max.
 const IFC_PT={IFCWALL:'Paredes',IFCWALLSTANDARDCASE:'Paredes',IFCSLAB:'Lajes e pisos',IFCROOF:'Cobertura',IFCCOVERING:'Forros e revestimentos',IFCWINDOW:'Janelas',IFCDOOR:'Portas',IFCCOLUMN:'Pilares',IFCBEAM:'Vigas',IFCSTAIR:'Escadas',IFCSTAIRFLIGHT:'Escadas',IFCRAMP:'Rampas',IFCRAMPFLIGHT:'Rampas',IFCRAILING:'Guarda-corpos',IFCFURNISHINGELEMENT:'Mobiliário',IFCFURNITURE:'Mobiliário',IFCPLATE:'Painéis e vidros',IFCMEMBER:'Perfis e montantes',IFCCURTAINWALL:'Fachada-cortina',IFCSPACE:'Ambientes',IFCFOOTING:'Fundações',IFCPILE:'Fundações',IFCSITE:'Terreno do projeto',IFCBUILDINGELEMENTPROXY:'Genéricos',IFCFLOWTERMINAL:'Louças e terminais',IFCSANITARYTERMINAL:'Louças e terminais',IFCFLOWSEGMENT:'Tubulações e dutos',IFCPIPESEGMENT:'Tubulações e dutos',IFCDUCTSEGMENT:'Tubulações e dutos',IFCFLOWFITTING:'Conexões',IFCLIGHTFIXTURE:'Luminárias',IFCREINFORCINGBAR:'Armaduras'};
 const catOfIfc=t=>IFC_PT[t]||(t.replace(/^IFC/,'').toLowerCase().replace(/^./,c=>c.toUpperCase()));
 function ifcMat(t,c){const col=new THREE.Color().setRGB(c[0],c[1],c[2],THREE.SRGBColorSpace);
-  if(c[3]<0.98)return new THREE.MeshPhysicalMaterial({color:col,transparent:true,opacity:Math.max(0.22,c[3]),roughness:0.04,metalness:0,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:1.4});
+  if(c[3]<0.98)return new THREE.MeshStandardMaterial({color:col,transparent:true,opacity:Math.max(0.22,c[3]),roughness:0.04,metalness:0,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:1.4});
   const rough=/SLAB|COVERING/.test(t)?0.55:/RAILING|MEMBER/.test(t)?0.4:0.88;const metal=/RAILING|MEMBER/.test(t)?0.3:0;
   return new THREE.MeshStandardMaterial({color:col,roughness:rough,metalness:metal,side:THREE.DoubleSide});}
 
@@ -547,7 +547,7 @@ function click(e){if(uiScreen(e))return;if(UI.lobby)return;if(MQ.on){const h=scr
   else if(S.mode==='info'){selectHit(h);tab('i');}}
 
 // ---------- drag & drop e arquivos
-$('file').addEventListener('change',e=>{openFile(e.target.files[0]);e.target.value='';});
+$('file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if($('pickOv')&&$('pickOv').style.display!=='none'){$('pickOv').style.display='none';if(f)openFile(f).then(()=>{if(xrOK){$('vrHint').hidden=false;armTap();}});else pickOverlay(false);}else openFile(f);});
 ['dragenter','dragover'].forEach(t=>view.addEventListener(t,e=>{e.preventDefault();$('drop').classList.add('on');}));
 ['dragleave','drop'].forEach(t=>view.addEventListener(t,e=>{e.preventDefault();$('drop').classList.remove('on');}));
 view.addEventListener('drop',e=>openFile(e.dataTransfer.files[0]));
@@ -603,8 +603,14 @@ renderer.xr.addEventListener('sessionstart',()=>{
 });
 renderer.xr.addEventListener('sessionend',()=>{
   S.inXR=false;rig.position.set(0,0,0);rig.rotation.set(0,0,0);camera.position.copy(saved.p);camera.quaternion.copy(saved.q);controls.target.copy(saved.t);
-  controls.enabled=S.mode!=='walk';renderer.shadowMap.enabled=$('shadows').checked;if(MQ.on){setMaquete(false);setMaquete(true);}dirty();onResize();showMenu(true,UI.lobby);if(UI.lobby)controls.enabled=false;if(xrOK){$('vrHint').hidden=false;armTap();}
+  controls.enabled=S.mode!=='walk';renderer.shadowMap.enabled=$('shadows').checked;if(MQ.on){setMaquete(false);setMaquete(true);}dirty();onResize();showMenu(true,UI.lobby);if(UI.lobby)controls.enabled=false;if(S.wantFile){S.wantFile=false;pickOverlay(true);}else if(xrOK){$('vrHint').hidden=false;armTap();}
 });
+// escolher arquivo estando no óculos: sai do VR, mostra um botão grande para abrir a lista de arquivos do Quest e depois volta ao VR
+function pickOverlay(on){let o=$('pickOv');if(!o){o=document.createElement('div');o.id='pickOv';o.style.cssText='position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:rgba(20,22,26,.92);font:600 30px Inter,sans-serif;color:#fff;text-align:center;padding:40px';
+  o.innerHTML='<div style="max-width:900px">Escolha o arquivo do modelo (IFC, FBX, OBJ, GLB, DAE, 3DS ou STL) salvo no Quest.</div><button id="pickBtn" style="font:700 40px Inter,sans-serif;padding:34px 70px;border:0;border-radius:24px;background:#f07c1e;color:#fff">Escolher arquivo</button><button id="pickVolta" style="font:600 30px Inter,sans-serif;padding:22px 50px;border:2px solid #fff;border-radius:20px;background:transparent;color:#fff">Voltar ao VR</button>';
+  document.body.appendChild(o);$('pickBtn').addEventListener('click',e=>{e.stopPropagation();$('file').click();});$('pickVolta').addEventListener('click',e=>{e.stopPropagation();pickOverlay(false);enterVR();});}
+  o.style.display=on?'flex':'none';if(!on&&xrOK){$('vrHint').hidden=false;armTap();}}
+function pedirArquivo(){if(S.inXR&&xrSession){S.wantFile=true;xrSession.end().catch(()=>{S.wantFile=false;});}else $('file').click();}
 // controles
 const ctrls=[0,1].map(i=>{
   const c=renderer.xr.getController(i);rig.add(c);
@@ -812,7 +818,8 @@ function dockOnTable(on){if(on===dockTable.userData.on)return;dockTable.userData
 function libCards(){const cards=[];
   if(UI.view==='todos'){cards.push({nome:'Casa exemplo',sub:'Modelo de demonstração',ext:'3D',act:()=>openSample()});
     (S.lib||[]).forEach(m=>{const f=typeof m==='string'?m:m.arquivo,n=typeof m==='string'?m.replace(/\.[^.]+$/,''):(m.nome||m.arquivo);cards.push({nome:n,sub:'Modelo do projeto',ext:ext(f).toUpperCase(),act:()=>openUrl(new URL('modelos/'+f,location.href).href)});});
-    if(!S.inXR){cards.push({nome:'Abrir arquivo do computador',sub:'IFC, GLB, FBX ou OBJ',ext:'PC',icon:'folder',act:()=>$('file').click()});
+    cards.push(S.inXR?{nome:'Abrir arquivo do Quest',sub:'Sai do VR para escolher o arquivo',ext:'ARQ',icon:'folder',act:()=>pedirArquivo()}:{nome:'Abrir arquivo do computador',sub:'IFC, FBX, OBJ, DAE, 3DS ou STL',ext:'PC',icon:'folder',act:()=>$('file').click()});
+    if(!S.inXR){
       cards.push({nome:'Abrir por link',sub:'Endereço de um arquivo na internet',ext:'URL',icon:'link',act:()=>{let u=null;try{u=prompt('Cole o link do modelo (IFC, GLB, FBX ou OBJ):',store.get('gmxr:urls',[])[0]||'');}catch(e){}if(u&&u.trim())openUrl(u.trim());else if(u===null)status('Use a lista de modelos do projeto ou abra um arquivo do computador.');}});}}
   else if(UI.view==='recentes'){store.get('gmxr:urls',[]).forEach(u=>{const f=decodeURIComponent(u.split('?')[0].split('/').pop()||'modelo');cards.push({nome:f.replace(/\.[^.]+$/,''),sub:'Aberto recentemente',ext:ext(f).toUpperCase(),act:()=>openUrl(u)});});}
   return cards;}
@@ -906,7 +913,7 @@ assetMgr.setURLModifier(u=>u.replace(/\/Models\/gltf\/(\w+)\/([^/]+)\/textures\/
 const gltfL=new GLTFLoader(assetMgr);
 function loadAsset(u){return ASSETS[u]||(ASSETS[u]=new Promise((ok,no)=>gltfL.load(u,g=>{g.scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;}});ok(g.scene);},undefined,no)));}
 function placeAsset(G,u,x,z,ry,w,op={}){loadAsset(u).then(src=>{const o=src.clone(true);const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());const k=op.h?op.h/Math.max(sz.y,0.01):w?w/Math.max(sz.x,0.01):1;o.scale.setScalar(k);
-  const bb2=new THREE.Box3().setFromObject(o),c=bb2.getCenter(new THREE.Vector3());const p=new THREE.Group();o.position.set(-c.x,-bb2.min.y,-c.z);p.add(o);p.position.set(x,op.y||0,z);p.rotation.y=ry;G.add(p);
+  const bb2=new THREE.Box3().setFromObject(o),c=bb2.getCenter(new THREE.Vector3());const p=new THREE.Group();o.position.set(-c.x,-bb2.min.y,-c.z);p.add(o);p.position.set(x,op.y||0,z);p.rotation.y=ry;G.add(p);p.traverse(q=>{q.updateMatrix();q.matrixAutoUpdate=false;});
   if(MQ.on){renderer.shadowMap.needsUpdate=true;dirty();}}).catch(e=>console.warn('modelo',u,e));}
 function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
   const M=(o)=>new THREE.MeshStandardMaterial(o);
@@ -949,15 +956,15 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
    [-6.6,-4.2,-1.8,0.6,3.0,5.2].forEach(z=>dl(-5.75,z));// fachos rasantes na parede da marca e das estantes
    // a luz da sala sai das luminárias: focos 3000K reais onde estão os spots
    const spot=(x,z,tx,ty,tz,I,ang)=>{const l=new THREE.SpotLight('#ffd6a6',I,0,ang,0.7,2);l.position.set(x,H-0.01,z);l.target.position.set(tx,ty,tz);G.add(l,l.target);return l;};
-   spot(0,0.06,0,TH,0.06,34,0.62);spot(0,-1.5,0,0.4,-1.6,26,0.75);spot(-0.3,-5.6,-0.3,0.3,-5.6,26,0.8);spot(-5.75,-4.2,-6.45,1.2,-4.2,22,0.95);
-   spot(0,4.3,0,0,4.3,24,0.95);}// sem luz escondida: toda luz interna sai de um spot do forro
+   spot(0,-0.6,0,TH,-0.3,40,0.95);spot(-0.3,-5.6,-0.3,0.3,-5.6,28,0.85);
+   }// sem luz escondida: toda luz interna sai de um spot do forro
   // ---------- pilares e vigas em reboco grafite (à esquerda)
   const pl=M({map:plaster,roughness:0.95});
   for(let z=zF+2;z<zB-0.5;z+=3.2){add(rb(0.55,H-0.35,0.7,0.02),pl,-3.6,(H-0.35)/2,z);add(rb(2.6,0.35,0.45,0.02),pl,-4.6,H-0.5,z);}
   add(rb(0.45,0.4,D-1,0.02),pl,-3.6,H-0.2,(zF+zB)/2);
   // ---------- parede de ripas escuras (à direita)
   // ---------- pele de vidro do piso ao teto (fundo e direita), caixilho preto fino e porta de correr em cada lado
-  const vidro=new THREE.MeshPhysicalMaterial({color:'#e3ecea',transparent:true,opacity:0.1,roughness:0.02,metalness:0,envMapIntensity:1.6,depthWrite:false,side:THREE.DoubleSide});
+  const vidro=new THREE.MeshStandardMaterial({color:'#e3ecea',transparent:true,opacity:0.1,roughness:0.02,metalness:0,envMapIntensity:1.6,depthWrite:false,side:THREE.DoubleSide});
   const caix=M({color:'#1a1b1d',roughness:0.4,metalness:0.7});
   const pele=(axis,fix,a0,a1,porta)=>{const L=a1-a0,n=Math.round(L/1.45),st=L/n,b=(w,h,d,x,y,z)=>axis==='z'?add(new THREE.BoxGeometry(w,h,d),caix,x,y,fix+z,0,false):add(new THREE.BoxGeometry(d,h,w),caix,fix+z,y,x,0,false);
     b(L,0.05,0.07,(a0+a1)/2,0.025,0);b(L,0.05,0.07,(a0+a1)/2,H-0.025,0);
@@ -989,7 +996,7 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
     const hm=new THREE.Mesh(new THREE.PlaneGeometry(W*1.45,Q*2.3),new THREE.MeshBasicMaterial({map:halo,transparent:true,depthWrite:false,toneMapped:false}));hm.position.z=-0.005;hm.renderOrder=1;g.add(hm);
     g.position.set(px,py,pz);g.rotation.y=ry;G.add(g);return g;};
   logo3D(-0.3,2.15,zB-0.1,Math.PI,1,true);logo3D(-6.38,2.62,-4.2,Math.PI/2,0.72,false);
-  {const l=new THREE.SpotLight('#ffd6a6',30,0,0.5,0.6,2);l.position.set(-0.3,H-0.01,zB-1.3);l.target.position.set(-0.3,2.1,zB-0.1);G.add(l,l.target);}
+  
   // ---------- tapetes
   const rugM=M({map:rugT,roughness:1});const rug1=add(new THREE.PlaneGeometry(4.6,3.4),rugM,0,0.008,-0.4,0,false);rug1.rotation.x=-Math.PI/2;
   const rug2=add(new THREE.PlaneGeometry(4,3),rugM,-0.2,0.008,-5.2,0,false);rug2.rotation.x=-Math.PI/2;
@@ -1024,8 +1031,8 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
    add(new THREE.BoxGeometry(dp,0.03,z1-z0),mad,xc,0.12,(z0+z1)/2);
    for(let k=0;k<=nb;k++)add(new THREE.BoxGeometry(dp,L[4],0.025),met,xc,L[4]/2,z0+k*bw,0,false);
    // livros e caixas nas baias livres
-   const cores=['#e8e2d6','#b9b2a6','#7d766c','#cfae86','#3e3c39','#d9cfc0'];
-   livros.forEach(([b,lv,cheio],j)=>{const z=z0+b*bw+0.06+(cheio?0:(j%2)*0.45);const n=cheio?Math.floor((bw-0.12)/0.042):4+(j%3);for(let q=0;q<n;q++){const h=0.2+((q*37+j*11)%9)/100;add(new THREE.BoxGeometry(0.22,h,0.035),M({color:cores[(q+j)%6],roughness:0.8}),xc-0.02,L[lv]+h/2,z+q*0.04,0,false);}});
+   const cores=['#e8e2d6','#b9b2a6','#7d766c','#cfae86','#3e3c39','#d9cfc0'],mcs=cores.map(c=>M({color:c,roughness:0.8}));
+   livros.forEach(([b,lv,cheio],j)=>{const z=z0+b*bw+0.06+(cheio?0:(j%2)*0.45);const n=cheio?Math.floor((bw-0.12)/0.042):4+(j%3);for(let q=0;q<n;q++){const h=0.2+((q*37+j*11)%9)/100;add(new THREE.BoxGeometry(0.22,h,0.035),mcs[(q+j)%6],xc-0.02,L[lv]+h/2,z+q*0.04,0,false);}});
    caixas.forEach(([b,lv])=>add(new THREE.BoxGeometry(0.3,0.18,0.3),M({color:'#efe9df',roughness:0.85}),xc,L[lv]+0.09,z0+b*bw+bw*0.7,0,false));};
   estante(-7.15,-1.25,6,[[0,1],[0,3],[2,0],[2,2],[4,1],[4,3],[0,0],[4,2]],[[0,2],[2,3],[4,0]]);
   // segunda estante, de livros, na parede branca à frente da primeira
@@ -1111,7 +1118,7 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
    const queda=new THREE.Mesh(qg,quedaM);queda.position.set(fx,0,fz+0.08);queda.renderOrder=4;G.add(queda);
    const esp=cvTex(256,256,(x,w,h)=>{x.clearRect(0,0,w,h);for(let i=0;i<700;i++){const a=R()*6.28,r=Math.pow(R(),0.7)*115;x.fillStyle=`rgba(255,255,255,${(0.25+R()*0.5)*(1-r/120)})`;x.beginPath();x.arc(128+Math.cos(a)*r,128+Math.sin(a)*r*0.7,1.5+R()*4,0,7);x.fill();}});
    const espM=new THREE.MeshBasicMaterial({map:esp,transparent:true,depthWrite:false,opacity:0.85}),espumas=[];
-   [[0,0.25,1.1],[0.25,0.55,0.8],[-0.3,0.5,0.7]].forEach(([dx,dz,s])=>{const e=new THREE.Mesh(new THREE.PlaneGeometry(s,s*0.8),espM);e.rotation.x=-Math.PI/2;e.position.set(fx+dx,0.035,fz+dz);e.renderOrder=5;G.add(e);espumas.push(e);});
+   [[0,0.25,1.1],[0.25,0.55,0.8],[-0.3,0.5,0.7]].forEach(([dx,dz,s])=>{const e=new THREE.Mesh(new THREE.PlaneGeometry(s,s*0.8),espM);e.rotation.x=-Math.PI/2;e.position.set(fx+dx,0.035,fz+dz);e.renderOrder=5;e.userData.anima=1;G.add(e);espumas.push(e);});
    // ninfeias (folhas redondas com corte) e algumas flores
    const nf=cvTex(128,128,(x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#4f7d34';x.beginPath();x.moveTo(64,64);x.arc(64,64,60,0.15,Math.PI*2-0.15);x.closePath();x.fill();x.strokeStyle='rgba(150,190,90,0.5)';for(let k=0;k<12;k++){x.beginPath();x.moveTo(64,64);x.lineTo(64+Math.cos(0.3+k*0.5)*56,64+Math.sin(0.3+k*0.5)*56);x.stroke();}});
    const nfM=new THREE.MeshStandardMaterial({map:nf,alphaTest:0.5,roughness:0.5,side:THREE.DoubleSide});
@@ -1190,7 +1197,17 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
     ['flower_gazania',-2.8,-13.2,0,{h:0.25}],['flower_gazania',1.9,-13.3,1,{h:0.25}],['periwinkle_plant',0.4,-13.0,0,{h:0.25}],
     ['shrub_03',8.0,-2.0,0,{h:1.0}],['shrub_02',8.0,2.6,1,{h:1.2}],['shrub_03',8.1,4.2,2,{h:0.9}],['fern_02',7.4,-0.4,0,{h:0.55}],['fern_02',7.5,2.6,1,{h:0.5}],['shrub_02',9.0,-9.0,0.3,{h:1.3}]
    ].forEach(([n,x,z,ry,op])=>placeAsset(G,PH(n),x,z,ry,0,op));}
-  G.traverse(o=>{if(o.isMesh)o.matrixAutoUpdate=true;});return G;}
+  // ---------- otimização sem perda de qualidade: tudo o que é fixo e usa o mesmo material vira uma malha só
+  {const junta=(gs,cor)=>{const P=[],N=[],U=[],C=[];for(const g0 of gs){const g=g0.index?g0.toNonIndexed():g0;const p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv,c=g.attributes.color;for(let i=0;i<p.count;i++){P.push(p.getX(i),p.getY(i),p.getZ(i));N.push(n.getX(i),n.getY(i),n.getZ(i));U.push(u?u.getX(i):0,u?u.getY(i):0);if(cor)C.push(c?c.getX(i):1,c?c.getY(i):1,c?c.getZ(i):1);}}
+     const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(P,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));o.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));if(cor)o.setAttribute('color',new THREE.Float32BufferAttribute(C,3));o.computeBoundingSphere();return o;};
+   G.updateMatrixWorld(true);const grupos=new Map();
+   G.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.renderOrder||Array.isArray(o.material)||o.material.transparent||!o.geometry.attributes.normal||o.userData.anima)return;const k=o.material.uuid;if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(o);});
+   for(const arr of grupos.values()){if(arr.length<2)continue;const mat=arr[0].material,cor=!!mat.vertexColors;const gs=arr.map(o=>{const g=o.geometry.clone();g.applyMatrix4(o.matrixWorld);return g;});
+     const m=new THREE.Mesh(junta(gs,cor),mat);m.castShadow=arr.some(o=>o.castShadow);m.receiveShadow=arr.some(o=>o.receiveShadow);arr.forEach(o=>{o.parent.remove(o);o.geometry.dispose();});G.add(m);}
+   // grupos que ficaram vazios saem da cena
+   const vazios=[];G.traverse(o=>{if(o!==G&&o.isGroup&&!o.children.length)vazios.push(o);});vazios.forEach(o=>o.parent&&o.parent.remove(o));}
+  // nada aqui se move sozinho: as matrizes são calculadas uma vez (o que anima fica marcado)
+  G.traverse(o=>{if(o===G)return;o.updateMatrix();o.matrixAutoUpdate=!!o.userData.anima;});return G;}
 // ---------- maquete: o projeto em miniatura sobre um pedestal na sua frente, com escolha do nível (corte acima do piso escolhido)
 const MQ={on:false,lv:null,levels:[],rot:0,k:1,base:new THREE.Vector3(),plane:new THREE.Plane(new THREE.Vector3(0,-1,0),0),ped:null,saveCtl:null};
 function detectLevels(){const bb=S.bbox,rc=new THREE.Raycaster(),objs=pickables.filter(o=>o!==ground),N=20,step=0.1,bins=new Map();
@@ -1242,11 +1259,11 @@ function setMaquete(on){if(on===MQ.on)return;
   if(on){if(UI.lobby)setLobby(false);MQ.on=true;MQ.levels=detectLevels();MQ.lv=null;MQ.rot=0;
     const sz=S.bbox.getSize(new THREE.Vector3());MQ.k=0.95/Math.max(sz.x,sz.z,0.5);camera.getWorldPosition(_p);
     const fl=S.inXR?rig.position.y:0;let yaw=0;if(S.inXR){_e.setFromQuaternion(camera.getWorldQuaternion(_q),'YXZ');yaw=_e.y;MQ.base.set(_p.x-Math.sin(yaw)*1.05,fl+TH+LAWN_T,_p.z-Math.cos(yaw)*1.05);MQ.fl=fl;}else MQ.base.set(0,TH+LAWN_T,0);
-    if(!MQ.room){MQ.room=buildShowroom();scene.add(MQ.room);}MQ.room.visible=true;MQ.room.position.set(MQ.base.x,fl,MQ.base.z);MQ.room.rotation.set(0,yaw,0);MQ.yaw=yaw;MQ.room.updateMatrixWorld(true);
+    if(!MQ.room){MQ.room=buildShowroom();scene.add(MQ.room);try{renderer.compile(scene,camera);}catch(_){}}MQ.room.visible=true;MQ.room.position.set(MQ.base.x,fl,MQ.base.z);MQ.room.rotation.set(0,yaw,0);MQ.yaw=yaw;MQ.room.updateMatrixWorld(true);
     dockOnTable(true);dockTable.position.copy(MQ.room.localToWorld(new THREE.Vector3(0,TH+0.0045,MQ.slot)));dockTable.rotation.set(0,yaw,0);dockTable.updateMatrixWorld(true);
     if(MQ.ped)MQ.ped.visible=false;lobbyFloor.visible=lobbySky.visible=false;sky.visible=ground.visible=false;scene.fog=null;scene.background=new THREE.Color('#bcd2e6');reticle.visible=false;clearHL();
     // luz de vitrine sobre a mesa (sombra da maquete no mármore)
-    sun.position.set(MQ.base.x+1.2,MQ.base.y+3.2,MQ.base.z+0.8);sun.target.position.copy(MQ.base);sun.target.updateMatrixWorld();{const c=sun.shadow.camera;c.left=c.bottom=-1.6;c.right=c.top=1.6;c.near=0.5;c.far=8;c.updateProjectionMatrix();}sun.intensity=1.5;sun.color.set('#fff1de');hemi.intensity=0.55;hemi.color.set('#f3f1ec');hemi.groundColor.set('#5a4636');sun.shadow.normalBias=0.0012;sun.shadow.bias=-0.00015;
+    sun.position.set(MQ.base.x+1.2,MQ.base.y+3.2,MQ.base.z+0.8);sun.target.position.copy(MQ.base);sun.target.updateMatrixWorld();{const c=sun.shadow.camera;c.left=c.bottom=-1.6;c.right=c.top=1.6;c.near=0.5;c.far=8;c.updateProjectionMatrix();}sun.intensity=1.5;sun.color.set('#fff1de');hemi.intensity=0.8;hemi.color.set('#f3f1ec');hemi.groundColor.set('#5a4636');sun.shadow.normalBias=0.0012;sun.shadow.bias=-0.00015;
     placeMaq();updatePickables();
     if(!S.inXR){MQ.saveCtl=[controls.minDistance,controls.maxDistance];controls.minDistance=0.3;controls.maxDistance=4.5;if(S.mode==='walk')setMode('orbit');controls.enabled=true;
       maqPose(MQ.pose||'pe');}
@@ -1389,7 +1406,7 @@ function buildSample(){
     concreto:concL('#d2cfca'),pavers:pbr('concrete_pavers_02',2.2),grama:pbr('leafy_grass',2.5,'#a6d872'),muro:pbr('beige_wall_002',2.5,'#f1ece3'),
     linho:pbr('rough_linen',0.8,'#efe9df'),tapete:pbr('rough_linen',0.5,'#a99a86'),
     pintura:std('#f3f1ec',0.92),laje:std('#f1f0ec',0.9),forro:std('#f7f6f3',0.95),
-    vidro:new THREE.MeshPhysicalMaterial({color:'#c9dde8',transparent:true,opacity:0.22,roughness:0.03,metalness:0,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:1.6}),
+    vidro:new THREE.MeshStandardMaterial({color:'#c9dde8',transparent:true,opacity:0.22,roughness:0.03,metalness:0,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:1.6}),
     alu:std('#1d1f22',0.38,0.6),inox:std('#c9ccd0',0.25,1),granito:std('#1b1c1e',0.18,0.1),branco:std('#fbfbfa',0.3),louca:std('#fdfdfc',0.15,0,{envMapIntensity:1.2}),
     tv:std('#0b0c0e',0.12,0.2),ext:std('#f5f5f3',0.82),preto:std('#17181a',0.62),concB:concL('#ecebe7'),tecido:pbr('rough_linen',0.6,'#d3cdc4'),tecidoE:pbr('rough_linen',0.6,'#8f8a83'),lacaB:std('#f5f4f1',0.32),metalP:std('#1a1b1d',0.4,0.7),terra:std('#3a2d22',1),led:new THREE.MeshBasicMaterial({color:'#fff3dc'}),colchao:std('#f4f2ee',0.9),travess:std('#d9d2c6',0.95),madeiraClara:pbr('japanese_cedar_planks',1.2,'#d6b896')};
   // caixa com UV em metros (textura no tamanho real em todas as faces)
