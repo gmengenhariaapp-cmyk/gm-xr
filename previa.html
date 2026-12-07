@@ -1305,12 +1305,11 @@ function prepararSala(){
     await Promise.race([Promise.allSettled(PEND.slice()),new Promise(r=>setTimeout(r,25000))]);await quadro();
     const tx=new Set();G.traverse(o=>{if(!o.material)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){const v=m[k];if(v&&v.isTexture)tx.add(v);}});});
     for(const t of tx){try{renderer.initTexture(t);}catch(_){}await quadro();}
-    try{if(renderer.compileAsync)await renderer.compileAsync(G,camera,scene);}catch(_){}
     // "ensaio" fora da tela, em partes: malhas, texturas e sombras já ficam na placa de vídeo antes da sala aparecer
     {const rt=new THREE.WebGLRenderTarget(64,64),filhos=[...G.children],cul=[];G.traverse(o=>{if(o.frustumCulled){cul.push(o);o.frustumCulled=false;}});scene.add(G);
-     const ensaio=vis=>{filhos.forEach((c,i)=>c.visible=c.isLight?vis0[i]:vis(i));const xe=renderer.xr.enabled,prt=renderer.getRenderTarget();renderer.xr.enabled=false;renderer.setRenderTarget(rt);try{renderer.render(scene,camera);}catch(_){}renderer.setRenderTarget(prt);renderer.xr.enabled=xe;};
+     const ensaio=vis=>{filhos.forEach((c,i)=>c.visible=c.isLight?vis0[i]:vis(i));const xe=renderer.xr.enabled,prt=renderer.getRenderTarget(),fg=scene.fog;scene.fog=null;renderer.xr.enabled=false;renderer.setRenderTarget(rt);try{renderer.render(scene,camera);}catch(_){}renderer.setRenderTarget(prt);renderer.xr.enabled=xe;scene.fog=fg;};
      const vis0=filhos.map(c=>c.visible);
-     for(let i=0;i<filhos.length;i+=25){ensaio(k=>k>=i&&k<i+25&&vis0[k]);await quadro();}
+     for(let i=0;i<filhos.length;i+=10){ensaio(k=>k>=i&&k<i+10&&vis0[k]);await quadro();}
      filhos.forEach((c,i)=>c.visible=vis0[i]);renderer.shadowMap.needsUpdate=true;ensaio(k=>vis0[k]);await quadro();
      cul.forEach(o=>o.frustumCulled=true);G.visible=false;rt.dispose();}
     MQ.room=G;try{hud('');}catch(_){}})();
