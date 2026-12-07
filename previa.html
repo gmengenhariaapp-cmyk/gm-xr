@@ -1303,15 +1303,6 @@ function prepararSala(){
   MQ.prep=(async()=>{try{hud('Carregando a sala…');}catch(_){}
     const G=await buildShowroom();
     await Promise.race([Promise.allSettled(PEND.slice()),new Promise(r=>setTimeout(r,25000))]);await quadro();
-    const tx=new Set();G.traverse(o=>{if(!o.material)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){const v=m[k];if(v&&v.isTexture)tx.add(v);}});});
-    for(const t of tx){try{renderer.initTexture(t);}catch(_){}await quadro();}
-    // "ensaio" fora da tela, em partes: malhas, texturas e sombras já ficam na placa de vídeo antes da sala aparecer
-    {const rt=new THREE.WebGLRenderTarget(64,64),filhos=[...G.children],cul=[];G.traverse(o=>{if(o.frustumCulled){cul.push(o);o.frustumCulled=false;}});scene.add(G);
-     const ensaio=vis=>{filhos.forEach((c,i)=>c.visible=c.isLight?vis0[i]:vis(i));const xe=renderer.xr.enabled,prt=renderer.getRenderTarget(),fg=scene.fog;scene.fog=null;renderer.xr.enabled=false;renderer.setRenderTarget(rt);try{renderer.render(scene,camera);}catch(_){}renderer.setRenderTarget(prt);renderer.xr.enabled=xe;scene.fog=fg;};
-     const vis0=filhos.map(c=>c.visible);
-     for(let i=0;i<filhos.length;i+=10){ensaio(k=>k>=i&&k<i+10&&vis0[k]);await quadro();}
-     filhos.forEach((c,i)=>c.visible=vis0[i]);renderer.shadowMap.needsUpdate=true;ensaio(k=>vis0[k]);await quadro();
-     cul.forEach(o=>o.frustumCulled=true);G.visible=false;rt.dispose();}
     MQ.room=G;try{hud('');}catch(_){}})();
   return MQ.prep;
 }
@@ -1433,7 +1424,7 @@ const clock=new THREE.Clock();
 function maqKeepInside(){const b=MQ.room&&MQ.room.userData.box;if(!b)return;const cl=(v,a,c)=>Math.min(c,Math.max(a,v));
   if(S.inXR){camera.getWorldPosition(_p);const l=MQ.room.worldToLocal(_p.clone()),c=l.clone();c.x=cl(c.x,b.x0,b.x1);c.z=cl(c.z,b.z0,b.z1);if(c.distanceToSquared(l)>1e-8){const w=MQ.room.localToWorld(c);rig.position.x+=w.x-_p.x;rig.position.z+=w.z-_p.z;}return;}
   const l=MQ.room.worldToLocal(camera.position.clone()),c=l.clone();c.x=cl(c.x,b.x0,b.x1);c.y=cl(c.y,b.y0,b.y1);c.z=cl(c.z,b.z0,b.z1);if(c.distanceToSquared(l)>1e-8)camera.position.copy(MQ.room.localToWorld(c));}
-renderer.setAnimationLoop(()=>{
+renderer.setAnimationLoop(()=>{{const t=performance.now();S.ft=t-(S.ftP||t);S.ftP=t;}
   if(MQ.pa)mqPanelTick();
   if(MQ.on&&MQ.room&&MQ.room.userData.tick)MQ.room.userData.tick();
   const dt=Math.min(0.05,clock.getDelta());
@@ -1612,7 +1603,17 @@ function buildSample(){
 function sampleAssetAdded(p,root){if(S.content!==root)return;p.traverse(m=>{if(!m.isMesh)return;const c=m.userData.cat;if(!S.cats.has(c))S.cats.set(c,{meshes:[],on:true});const e=S.cats.get(c);e.meshes.push(m);m.visible=e.on;});try{updatePickables();if(MQ.on){setModelClip(MQ.clip?[MQ.plane]:null);}}catch(e){}renderer.shadowMap.needsUpdate=true;dirty();}
 
 performance.mark('a0');const __cs=buildSample();performance.mark('a1');mount(__cs,'exemplo','Casa exemplo');performance.mark('a2');
-setSun(10);await prepararSala();setLobby(false);goRoom();performance.mark('a3');$('homeBtn').addEventListener('click',()=>{goRoom();openView('todos');});
+setSun(10);
+// cortina de carregamento: no óculos, uma esfera escura com aviso cobre a vista enquanto tudo é preparado;
+// por trás dela cada objeto é desenhado uma vez (sem recorte de vista), então depois não há mais travadas ao olhar em volta
+const cortina=new THREE.Group();{const m=new THREE.Mesh(new THREE.SphereGeometry(0.6,24,16),new THREE.MeshBasicMaterial({color:'#12233f',side:THREE.BackSide,depthTest:false,depthWrite:false,fog:false}));m.renderOrder=9998;cortina.add(m);
+  const cv=document.createElement('canvas');cv.width=1024;cv.height=256;const x=cv.getContext('2d');x.fillStyle='#f07c1e';x.font='700 84px Inter,sans-serif';x.textAlign='center';x.fillText('GM XR',512,100);x.fillStyle='#ffffff';x.font='500 56px Inter,sans-serif';x.fillText('Preparando a sala…',512,190);
+  const tt=new THREE.CanvasTexture(cv);tt.colorSpace=THREE.SRGBColorSpace;const p=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.125),new THREE.MeshBasicMaterial({map:tt,transparent:true,depthTest:false,depthWrite:false,fog:false}));p.position.set(0,0,-0.45);p.renderOrder=9999;cortina.add(p);}
+camera.add(cortina);
+await prepararSala();setLobby(false);goRoom();
+{const uiv=UI.group.visible;UI.group.visible=false;const cul=[];scene.traverse(o=>{if(o.frustumCulled&&o!==cortina){cul.push(o);o.frustumCulled=false;}});renderer.shadowMap.needsUpdate=true;
+ const t0=performance.now();let ok=0;while(performance.now()-t0<12000&&ok<25){await new Promise(r=>setTimeout(r,30));ok=(S.ft&&S.ft<45)?ok+1:0;}
+ cul.forEach(o=>o.frustumCulled=true);camera.remove(cortina);UI.group.visible=uiv||UI.group.visible;}performance.mark('a3');$('homeBtn').addEventListener('click',()=>{goRoom();openView('todos');});
 $('load').classList.add('off');window.__gmReady=true;
 const qp=new URLSearchParams(location.search).get('modelo');if(qp)openUrl(qp);
 // capturas de tela para a loja (só com ?captura): gera imagens 2560x1440 de pontos de vista prontos e envia para a janela que abriu esta
