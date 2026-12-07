@@ -1557,12 +1557,12 @@ const qp=new URLSearchParams(location.search).get('modelo');if(qp)openUrl(qp);
 // capturas de tela para a loja (só com ?captura): gera imagens 2560x1440 de pontos de vista prontos e envia para a janela que abriu esta
 if(new URLSearchParams(location.search).has('captura')){
   const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
-  const vistas=[['sala',V3(0,1.45,2.7),V3(0,0.5,-1.6)],['maquete',V3(0.95,1.2,1.25),V3(0,0.48,0.02)],['jardim',V3(1.2,1.55,-8.9),V3(-0.8,0.7,-16)],['estantes',V3(-2.3,1.6,0.6),V3(-6.4,1.3,-3.6)],['imersao',null,null]];
-  window.__gmShot=async(i)=>{const [nome,cp,tp]=vistas[i],W=2560,H=1440,pr=renderer.getPixelRatio(),sz=renderer.getSize(new THREE.Vector2()),uiv=UI.group.visible;
-    if(nome==='imersao')maqImmerse();else{goRoom();camera.position.copy(MQ.room.localToWorld(cp.clone()));camera.lookAt(MQ.room.localToWorld(tp.clone()));}
+  const vistas=[['sala',V3(0,1.45,2.7),V3(0,0.5,-1.6)],['maquete',V3(0.95,1.2,1.25),V3(0,0.48,0.02)],['jardim',V3(1.2,1.55,-8.9),V3(-0.8,0.7,-16)],['fachada',V3(1,1.7,11),V3(1,3,0),1],['interior',V3(4.5,1.6,3.2),V3(-2,1.1,-2.5),1]];
+  window.__gmShot=async(i,o)=>{let [nome,cp,tp,im]=vistas[i];if(o){cp=V3(...o.cam);tp=V3(...o.tgt);im=o.im;}const W=2560,H=1440,pr=renderer.getPixelRatio(),sz=renderer.getSize(new THREE.Vector2()),uiv=UI.group.visible;
+    if(im){maqImmerse();const fy=floorAt(cp.x,cp.z)||0;camera.position.set(cp.x,fy+cp.y,cp.z);camera.lookAt(tp.x,fy+tp.y,tp.z);}else{goRoom();camera.position.copy(MQ.room.localToWorld(cp.clone()));camera.lookAt(MQ.room.localToWorld(tp.clone()));}
     UI.group.visible=false;renderer.setPixelRatio(1);renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;
     renderer.render(scene,camera);renderer.render(scene,camera);const b=await new Promise(r=>renderer.domElement.toBlob(r,'image/png'));
-    renderer.setPixelRatio(pr);renderer.setSize(sz.x,sz.y,false);UI.group.visible=uiv;onResize();if(nome==='imersao')goRoom();return b;};
+    renderer.setPixelRatio(pr);renderer.setSize(sz.x,sz.y,false);UI.group.visible=uiv;onResize();if(im)goRoom();return b;};
   if(window.opener)setTimeout(async()=>{for(let i=0;i<vistas.length;i++){const b=await window.__gmShot(i);window.opener.postMessage({gmShot:vistas[i][0],blob:b},'*');await new Promise(r=>setTimeout(r,600));}window.opener.postMessage({gmShot:'fim'},'*');},30000);
 }
 // lista de modelos hospedados junto do app (modelos/lista.json)
