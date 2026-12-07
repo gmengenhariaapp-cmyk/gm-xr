@@ -939,7 +939,7 @@ function loadAsset(u){return ASSETS[u]||(ASSETS[u]=new Promise((ok,no)=>gltfL.lo
 function placeAsset(G,u,x,z,ry,w,op={}){loadAsset(u).then(src=>{const o=src.clone(true);const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());const k=op.h?op.h/Math.max(sz.y,0.01):w?w/Math.max(sz.x,0.01):1;o.scale.setScalar(k);
   const bb2=new THREE.Box3().setFromObject(o),c=bb2.getCenter(new THREE.Vector3());const p=new THREE.Group();o.position.set(-c.x,-bb2.min.y,-c.z);p.add(o);p.position.set(x,op.y||0,z);p.rotation.y=ry;G.add(p);p.traverse(q=>{q.updateMatrix();q.matrixAutoUpdate=false;});
   if(MQ.on){renderer.shadowMap.needsUpdate=true;dirty();}}).catch(e=>console.warn('modelo',u,e));}
-function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
+function buildShowroom(){performance.mark('r0');const G=new THREE.Group(),R=rnd(11);
   const M=(o)=>new THREE.MeshStandardMaterial(o);
   const add=(geo,mat,px,py,pz,ry=0,cast=true)=>{const m=new THREE.Mesh(geo,mat);m.position.set(px,py,pz);m.rotation.y=ry;m.castShadow=cast;m.receiveShadow=true;G.add(m);return m;};
   const rb=(w,h,d,r)=>RoundedBox?new RoundedBox(w,h,d,4,Math.min(r,w/2-0.001,h/2-0.001,d/2-0.001)):new THREE.BoxGeometry(w,h,d);
@@ -1109,7 +1109,7 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
    const anel=new THREE.Mesh(new THREE.CylinderGeometry(62,62,8,96,1,true),new THREE.MeshBasicMaterial({map:mata,transparent:true,alphaTest:0.4,side:THREE.BackSide,fog:false}));anel.position.y=2.4;G.add(anel);
    const mergeG=gs=>{const P=[],N=[],U=[],C=[];for(const g0 of gs){const g=g0.index?g0.toNonIndexed():g0;const p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv,c=g.attributes.color;for(let i=0;i<p.count;i++){P.push(p.getX(i),p.getY(i),p.getZ(i));N.push(n.getX(i),n.getY(i),n.getZ(i));U.push(u?u.getX(i):0,u?u.getY(i):0);C.push(c?c.getX(i):1,c?c.getY(i):1,c?c.getZ(i):1);}}
      const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(P,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));o.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));o.setAttribute('color',new THREE.Float32BufferAttribute(C,3));return o;};
-   // ---------- fonte natural: lago com fundo de seixos, margem de pedras com musgo, cascata sobre rochas, ninfeias
+   performance.mark('f0');// ---------- fonte natural: lago com fundo de seixos, margem de pedras com musgo, cascata sobre rochas, ninfeias
    const cx=-0.6,cz=-15.6,RX=3.0,RZ=2.0,borda=t=>1+0.12*Math.sin(3*t+1)+0.07*Math.sin(5*t);
    const sh=new THREE.Shape();for(let k=0;k<=64;k++){const t=k/64*Math.PI*2,r=borda(t);const px=cx+Math.cos(t)*RX*r,pz=cz+Math.sin(t)*RZ*r;k?sh.lineTo(px,-pz):sh.moveTo(px,-pz);}
    // fundo em bacia (mais fundo no meio) com seixos e lodo
@@ -1186,7 +1186,7 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
    // mata fechada ao fundo: muitas copas em volta, numa única malha
    {const rr=rnd(91),set=[...Array(8)].map(()=>[]);for(let i=0;i<110;i++){const a=rr()*6.283,d=27+rr()*22,px=Math.cos(a)*d,pz=Math.sin(a)*d,h=8+rr()*8;const c0=V(px,h*0.7,pz);const pts=[];for(let k=0;k<3;k++)pts.push(V(px+(rr()-0.5)*3,h*(0.55+rr()*0.35),pz+(rr()-0.5)*3));cards(set[Math.floor(a/6.2832*8)%8],c0,pts,4,h*0.18,h*0.42,rr,0.85);}
     set.forEach(gs=>{if(gs.length){const me=new THREE.Mesh(mergeG(gs),mMata);me.userData.noJunta=1;G.add(me);}});}
-   // ---------- touceiras de grama 3D (uma só malha instanciada) e canteiros com plantas junto às vidraças
+   performance.mark('g0');// ---------- touceiras de grama 3D (uma só malha instanciada) e canteiros com plantas junto às vidraças
    {const rr=rnd(123),bl=cvTex(128,128,(x,w,h)=>{x.clearRect(0,0,w,h);for(let i=0;i<46;i++){const bx=10+R()*108,L=60+R()*66,cv=(R()-0.5)*40,g=R();x.strokeStyle=g<0.35?'#3c6a2a':g<0.8?'#5f9440':'#8fb85e';x.lineWidth=2+R()*2.5;x.beginPath();x.moveTo(bx,h);x.quadraticCurveTo(bx+cv*0.3,h-L*0.6,bx+cv,h-L);x.stroke();}});
     const tg=[];for(let k=0;k<3;k++){const g=new THREE.PlaneGeometry(0.34,0.15);g.translate(0,0.07,0);g.rotateY(k*Math.PI/3);const n=g.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);tg.push(g);}
     const tufo=mergeG(tg),tm=new THREE.MeshStandardMaterial({map:bl,alphaTest:0.45,side:THREE.DoubleSide,roughness:0.9}),N=9000,qd8=new Map(),mt=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),ps=new THREE.Vector3(),col=new THREE.Color();
@@ -1221,7 +1221,7 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
     ['flower_gazania',-2.8,-13.2,0,{h:0.25}],['flower_gazania',1.9,-13.3,1,{h:0.25}],['periwinkle_plant',0.4,-13.0,0,{h:0.25}],
     ['shrub_03',8.0,-2.0,0,{h:1.0}],['shrub_02',8.0,2.6,1,{h:1.2}],['shrub_03',8.1,4.2,2,{h:0.9}],['fern_02',7.4,-0.4,0,{h:0.55}],['fern_02',7.5,2.6,1,{h:0.5}],['shrub_02',9.0,-9.0,0.3,{h:1.3}]
    ].forEach(([n,x,z,ry,op])=>placeAsset(G,PH(n),x,z,ry,0,op));}
-  // ---------- otimização sem perda de qualidade: tudo o que é fixo e usa o mesmo material vira uma malha só
+  performance.mark('g1');// ---------- otimização sem perda de qualidade: tudo o que é fixo e usa o mesmo material vira uma malha só
   {const junta=(gs,cor)=>{const P=[],N=[],U=[],C=[];for(const g0 of gs){const g=g0.index?g0.toNonIndexed():g0;const p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv,c=g.attributes.color;for(let i=0;i<p.count;i++){P.push(p.getX(i),p.getY(i),p.getZ(i));N.push(n.getX(i),n.getY(i),n.getZ(i));U.push(u?u.getX(i):0,u?u.getY(i):0);if(cor)C.push(c?c.getX(i):1,c?c.getY(i):1,c?c.getZ(i):1);}}
      const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(P,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));o.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));if(cor)o.setAttribute('color',new THREE.Float32BufferAttribute(C,3));o.computeBoundingSphere();return o;};
    G.updateMatrixWorld(true);const grupos=new Map();
@@ -1283,7 +1283,7 @@ function setMaquete(on){if(on===MQ.on)return;
   if(on){if(UI.lobby)setLobby(false);MQ.on=true;MQ.levels=detectLevels();MQ.lv=null;MQ.rot=0;
     const sz=S.bbox.getSize(new THREE.Vector3());MQ.k=0.95/Math.max(sz.x,sz.z,0.5);camera.getWorldPosition(_p);
     const fl=S.inXR?rig.position.y:0;let yaw=0;if(S.inXR){_e.setFromQuaternion(camera.getWorldQuaternion(_q),'YXZ');yaw=_e.y;MQ.base.set(_p.x-Math.sin(yaw)*1.05,fl+TH+LAWN_T,_p.z-Math.cos(yaw)*1.05);MQ.fl=fl;}else MQ.base.set(0,TH+LAWN_T,0);
-    if(!MQ.room){MQ.room=buildShowroom();scene.add(MQ.room);try{renderer.compile(scene,camera);}catch(_){}}MQ.room.visible=true;MQ.room.position.set(MQ.base.x,fl,MQ.base.z);MQ.room.rotation.set(0,yaw,0);MQ.yaw=yaw;MQ.room.updateMatrixWorld(true);
+    if(!MQ.room){performance.mark('s0');MQ.room=buildShowroom();performance.mark('s1');scene.add(MQ.room);try{renderer.compile(scene,camera);}catch(_){}performance.mark('s2');}MQ.room.visible=true;MQ.room.position.set(MQ.base.x,fl,MQ.base.z);MQ.room.rotation.set(0,yaw,0);MQ.yaw=yaw;MQ.room.updateMatrixWorld(true);
     dockOnTable(true);dockTable.position.copy(MQ.room.localToWorld(new THREE.Vector3(0,TH+0.0045,MQ.slot)));dockTable.rotation.set(0,yaw,0);dockTable.updateMatrixWorld(true);
     if(MQ.ped)MQ.ped.visible=false;lobbyFloor.visible=lobbySky.visible=false;sky.visible=ground.visible=false;scene.fog=null;scene.background=new THREE.Color('#bcd2e6');reticle.visible=false;clearHL();
     // luz de vitrine sobre a mesa (sombra da maquete no mármore)
@@ -1574,8 +1574,8 @@ function buildSample(){
 // um móvel/planta real acabou de carregar: entra nas listas de clique, sombras e no corte da maquete
 function sampleAssetAdded(p,root){if(S.content!==root)return;p.traverse(m=>{if(!m.isMesh)return;const c=m.userData.cat;if(!S.cats.has(c))S.cats.set(c,{meshes:[],on:true});const e=S.cats.get(c);e.meshes.push(m);m.visible=e.on;});try{updatePickables();if(MQ.on){setModelClip(MQ.clip?[MQ.plane]:null);}}catch(e){}renderer.shadowMap.needsUpdate=true;dirty();}
 
-mount(buildSample(),'exemplo','Casa exemplo');
-setSun(10);setLobby(false);goRoom();$('homeBtn').addEventListener('click',()=>{goRoom();openView('todos');});
+performance.mark('a0');const __cs=buildSample();performance.mark('a1');mount(__cs,'exemplo','Casa exemplo');performance.mark('a2');
+setSun(10);setLobby(false);goRoom();performance.mark('a3');$('homeBtn').addEventListener('click',()=>{goRoom();openView('todos');});
 $('load').classList.add('off');window.__gmReady=true;
 const qp=new URLSearchParams(location.search).get('modelo');if(qp)openUrl(qp);
 // capturas de tela para a loja (só com ?captura): gera imagens 2560x1440 de pontos de vista prontos e envia para a janela que abriu esta
