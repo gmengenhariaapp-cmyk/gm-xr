@@ -335,11 +335,41 @@ async function parseIFC(buf){
   S.ifcId=id;return root;
 }
 const ext=n=>(n.split('.').pop()||'').toLowerCase();
+// ---------- barra de carregamento sobre a mesa: o projeto só aparece quando está 100% pronto
+const CAR={m:null,cv:null,tx:null,nome:'',p:0,etapa:''},CARREG={n:0,total:0,feitos:0};
+{const dm=THREE.DefaultLoadingManager;dm.onStart=(u,l,t)=>{CARREG.total=t;CARREG.feitos=l;CARREG.n=t-l;};dm.onProgress=(u,l,t)=>{CARREG.total=t;CARREG.feitos=l;CARREG.n=t-l;};dm.onLoad=()=>{CARREG.n=0;};}
+function carregando(nome){fimCarga();const cv=document.createElement('canvas');cv.width=1024;cv.height=300;const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.182),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,toneMapped:false,fog:false}));m.renderOrder=20;m.frustumCulled=false;
+  Object.assign(CAR,{m,cv,tx,nome,p:0,etapa:'Lendo o arquivo'});scene.add(m);posCarga();desenhaCarga();}
+function posCarga(){const m=CAR.m;if(!m)return;
+  if(MQ.on&&MQ.room&&MQ.room.visible){m.position.copy(MQ.room.localToWorld(new THREE.Vector3(0,TH+0.14,0.05)));m.rotation.set(-0.6,MQ.yaw||0,0,'YXZ');}
+  else{camera.updateMatrixWorld();const q=camera.getWorldQuaternion(new THREE.Quaternion());m.position.copy(new THREE.Vector3(0,-0.12,-0.9).applyMatrix4(camera.matrixWorld));m.quaternion.copy(q);}
+  m.updateMatrixWorld(true);}
+function desenhaCarga(){const x=CAR.cv.getContext('2d'),W=1024,H=300;x.clearRect(0,0,W,H);rr(x,0,0,W,H,40,'rgba(18,35,63,0.95)');
+  x.textAlign='left';x.fillStyle='#f07c1e';x.font='700 46px Inter,sans-serif';x.fillText('Carregando projeto',50,74);
+  x.fillStyle='#fff';x.font='600 34px Inter,sans-serif';x.fillText(CAR.nome.length>44?CAR.nome.slice(0,42)+'…':CAR.nome,50,124);
+  rr(x,50,158,W-100,40,20,'rgba(255,255,255,0.16)');if(CAR.p>0)rr(x,50,158,Math.max(40,(W-100)*CAR.p),40,20,'#f07c1e');
+  x.fillStyle='#c9d4e3';x.font='400 30px Inter,sans-serif';x.fillText(CAR.etapa,50,252);x.textAlign='right';x.fillStyle='#fff';x.font='700 38px Inter,sans-serif';x.fillText(Math.round(CAR.p*100)+'%',W-50,254);CAR.tx.needsUpdate=true;}
+function progCarga(p,etapa){if(!CAR.m)return;CAR.p=Math.max(CAR.p,Math.min(1,p));if(etapa)CAR.etapa=etapa;desenhaCarga();}
+function fimCarga(){if(!CAR.m)return;scene.remove(CAR.m);CAR.m.geometry.dispose();CAR.m.material.dispose();CAR.tx.dispose();CAR.m=null;}
+// espera as texturas do arquivo e desenha cada peça uma vez fora da tela (sem travar depois), com o projeto ainda escondido
+async function prontoModelo(){const c=S.content;if(!c)return;
+  const t0=performance.now();while(CARREG.n>0&&performance.now()-t0<30000){progCarga(0.7+0.1*(CARREG.feitos/Math.max(1,CARREG.total)),'Carregando texturas');await quadro();}
+  progCarga(0.8,'Preparando para o óculos');await quadro();
+  const ms=[];c.traverse(o=>{if(o.isMesh)ms.push(o);});const vis=ms.map(o=>o.visible),cul=ms.map(o=>o.frustumCulled);ms.forEach(o=>o.frustumCulled=false);
+  const rt=new THREE.WebGLRenderTarget(64,64),passo=Math.max(1,Math.ceil(ms.length/24)),fg0=scene.fog;
+  for(let i=0;i<ms.length;i+=passo){ms.forEach((o,k)=>o.visible=k>=i&&k<i+passo&&vis[k]);c.visible=true;
+    const xe=renderer.xr.enabled,prt=renderer.getRenderTarget();renderer.xr.enabled=false;renderer.setRenderTarget(rt);try{renderer.render(scene,camera);}catch(_){}renderer.setRenderTarget(prt);renderer.xr.enabled=xe;c.visible=false;
+    progCarga(0.8+0.2*Math.min(1,(i+passo)/ms.length),'Preparando para o óculos');await quadro();}
+  ms.forEach((o,k)=>{o.visible=vis[k];o.frustumCulled=cul[k];});rt.dispose();renderer.shadowMap.needsUpdate=true;
+  progCarga(1,'Pronto');await quadro();c.visible=true;dirty();fimCarga();}
 async function openBuffer(name,buf){
   const e=ext(name);
   if(['rvt','rfa','rte','rft'].includes(e)){status('Arquivos .'+e+' são fechados da Autodesk. No Revit, use Arquivo › Exportar › IFC (ou FBX) e abra o arquivo exportado aqui.',true,12000);return;}
   if(e==='skp'){status('Arquivos .skp são fechados da Trimble e não podem ser lidos direto. No SketchUp Pro use Arquivo › Exportar › Modelo 3D e escolha COLLADA (.dae), FBX, OBJ ou 3DS; no SketchUp web (gratuito) exporte em STL. Depois abra o arquivo exportado aqui.',true,15000);return;}
+  if(!CAR.m)carregando(name);
   try{
+    progCarga(0.3,'Processando a geometria');await quadro();await quadro();
     let content;
     if(e==='ifc')content=await parseIFC(buf);
     else if(e==='dae'){const {ColladaLoader}=await import('three/addons/loaders/ColladaLoader.js');content=new ColladaLoader().parse(new TextDecoder().decode(buf),'').scene;}
@@ -350,18 +380,23 @@ async function openBuffer(name,buf){
     else if(e==='obj')content=new OBJLoader().parse(new TextDecoder().decode(buf));
     else{status('Formato não suportado: .'+e,true);return;}
     if(e!=='ifc'&&S.ifcId!=null){try{S.ifcApi.CloseModel(S.ifcId)}catch(_){}S.ifcId=null;}
-    mount(content,name,name.replace(/\.[^.]+$/,''));setLobby(false);goRoom();
-  }catch(err){console.error(err);status('Não foi possível abrir: '+(err.message||err),true,12000);}
+    progCarga(0.6,'Montando o modelo');await quadro();
+    mount(content,name,name.replace(/\.[^.]+$/,''));S.content.visible=false;setLobby(false);goRoom();posCarga();progCarga(0.7,'Carregando texturas');await quadro();
+    await prontoModelo();status('Modelo carregado: '+S.cats.size+' categorias.');if(S.inXR)hud('Modelo: '+S.name);
+  }catch(err){console.error(err);fimCarga();if(S.content)S.content.visible=true;status('Não foi possível abrir: '+(err.message||err),true,12000);if(S.inXR)hud('Não foi possível abrir o arquivo');}
 }
-async function openFile(f){if(!f)return;status('Lendo '+f.name+' ('+fmt(f.size/1048576,1)+' MB)…',false,0);await new Promise(r=>setTimeout(r,50));return openBuffer(f.name,await f.arrayBuffer());}
+async function openFile(f){if(!f)return;status('Lendo '+f.name+' ('+fmt(f.size/1048576,1)+' MB)…',false,0);carregando(f.name);await quadro();
+  let buf;try{buf=await new Promise((ok,no)=>{const r=new FileReader();r.onprogress=e=>{if(e.lengthComputable)progCarga(e.loaded/e.total*0.25,'Lendo o arquivo');};r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsArrayBuffer(f);});}
+  catch(err){fimCarga();status('Não foi possível ler o arquivo.',true,8000);return;}
+  progCarga(0.25,'Lendo o arquivo');return openBuffer(f.name,buf);}
 async function openUrl(u){
   if(!u)return;const hist=store.get('gmxr:urls',[]);store.set('gmxr:urls',[u,...hist.filter(x=>x!==u)].slice(0,8));
-  try{status('Baixando modelo…',false,0);const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);
+  try{status('Baixando modelo…',false,0);carregando(decodeURIComponent(u.split('?')[0].split('/').pop()||'modelo'));const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);
     const len=+r.headers.get('content-length')||0;const rd=r.body.getReader();const parts=[];let got=0;
-    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;status('Baixando… '+fmt(got/1048576,1)+' MB'+(len?' de '+fmt(len/1048576,1):''),false,0);}
+    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;status('Baixando… '+fmt(got/1048576,1)+' MB'+(len?' de '+fmt(len/1048576,1):''),false,0);if(len)progCarga(got/len*0.25,'Baixando o arquivo');}
     const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length;}
     openBuffer(decodeURIComponent(u.split('?')[0].split('/').pop()||'modelo'),buf.buffer);
-  }catch(err){status('Não foi possível baixar: '+err.message+'. Na prévia do Claude links externos são bloqueados; use o app hospedado.',true,12000);}
+  }catch(err){fimCarga();status('Não foi possível baixar: '+err.message+'. Na prévia do Claude links externos são bloqueados; use o app hospedado.',true,12000);}
 }
 
 // ---------- montagem do modelo
@@ -1631,7 +1666,7 @@ if(new URLSearchParams(location.search).has('captura')){
 fetch('modelos/lista.json').then(r=>r.ok?r.json():null).then(list=>{if(!Array.isArray(list)||!list.length)return;S.lib=list;$('libWrap').style.display='';if(panel.mesh.visible)redraw(panel);
   $('lib').replaceChildren(...list.map(m=>{const f=typeof m==='string'?m:m.arquivo;const n=typeof m==='string'?m:(m.nome||m.arquivo);return el('button',{cls:'item',onclick:()=>openUrl(new URL('modelos/'+f,location.href).href)},[el('span',{cls:'t',text:n})]);}));}).catch(()=>{});
 // app instalável e uso offline
-if(/[?&]diag/.test(location.search))window.__gm={scene,renderer,uiScene,THREE,MQ,S};
+if(/[?&]diag/.test(location.search))window.__gm={scene,renderer,uiScene,THREE,MQ,S,carregando,progCarga,fimCarga,camera};
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 }
 </script>
