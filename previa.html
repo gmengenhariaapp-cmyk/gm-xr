@@ -53,6 +53,7 @@ button{cursor:pointer}
   <button class="btn" id="homeBtn" hidden>Início</button>
   <label class="btn" for="file">Abrir modelo</label>
   <input id="file" type="file" accept=".ifc,.glb,.gltf,.fbx,.obj,.dae,.3ds,.stl,.skp,.rvt,.rfa,.rte,.rft" hidden>
+  <script>if(/OculusBrowser|Quest|Android/i.test(navigator.userAgent))document.getElementById('file').removeAttribute('accept');</script>
   <button class="btn pri" id="vrBtn" hidden disabled>Entrar no VR</button>
 </header>
 
@@ -352,7 +353,7 @@ async function openBuffer(name,buf){
     mount(content,name,name.replace(/\.[^.]+$/,''));setLobby(false);goRoom();
   }catch(err){console.error(err);status('Não foi possível abrir: '+(err.message||err),true,12000);}
 }
-async function openFile(f){if(!f)return;status('Lendo '+f.name+' ('+fmt(f.size/1048576,1)+' MB)…',false,0);openBuffer(f.name,await f.arrayBuffer());}
+async function openFile(f){if(!f)return;status('Lendo '+f.name+' ('+fmt(f.size/1048576,1)+' MB)…',false,0);await new Promise(r=>setTimeout(r,50));return openBuffer(f.name,await f.arrayBuffer());}
 async function openUrl(u){
   if(!u)return;const hist=store.get('gmxr:urls',[]);store.set('gmxr:urls',[u,...hist.filter(x=>x!==u)].slice(0,8));
   try{status('Baixando modelo…',false,0);const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);
@@ -369,6 +370,23 @@ function clearModel(){
   if(S.content){modelRoot.remove(S.content);S.content.traverse(o=>{if(o.isMesh){o.geometry.boundsTree&&o.geometry.disposeBoundsTree&&o.geometry.disposeBoundsTree();o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());}});}
   S.content=null;S.cats.clear();
 }
+// desempenho: peças com a mesma categoria e o mesmo material viram uma única malha (a seleção continua por peça)
+function juntaModelo(root){
+  root.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(),grupos=new Map();
+  root.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||!o.material||o.userData.tri||o.userData.hiddenDefault||o.userData.anima||o.morphTargetInfluences)return;
+    const g=o.geometry;if(!g||!g.attributes.position||!g.attributes.normal||(g.groups&&g.groups.length>1))return;
+    const k=(o.userData.cat||'')+'|'+o.material.uuid;if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(o);});
+  const m4=new THREE.Matrix4(),nm=new THREE.Matrix3(),v=new THREE.Vector3();
+  for(const arr of grupos.values()){if(arr.length<2)continue;const mat=arr[0].material,uv=!!(mat.map||mat.normalMap||mat.roughnessMap||mat.alphaMap)&&arr.every(o=>o.geometry.attributes.uv),cor=!!mat.vertexColors&&arr.every(o=>o.geometry.attributes.color);
+    let nv=0,ni=0;for(const o of arr){const g=o.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count;}
+    const P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=uv?new Float32Array(nv*2):null,C=cor?new Float32Array(nv*3):null,I=nv>65535?new Uint32Array(ni):new Uint16Array(ni),T=new Int32Array(ni/3);
+    let vb=0,ib=0;arr.forEach((o,id)=>{const g=o.geometry,p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv,c=g.attributes.color;m4.multiplyMatrices(inv,o.matrixWorld);nm.getNormalMatrix(m4);
+      for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m4);P.set([v.x,v.y,v.z],(vb+i)*3);v.fromBufferAttribute(n,i).applyMatrix3(nm).normalize();N.set([v.x,v.y,v.z],(vb+i)*3);if(U)U.set([u.getX(i),u.getY(i)],(vb+i)*2);if(C)C.set([c.getX(i),c.getY(i),c.getZ(i)],(vb+i)*3);}
+      const ix=g.index;const k=ix?ix.count:p.count;for(let i=0;i<k;i++)I[ib+i]=vb+(ix?ix.getX(i):i);for(let t=0;t<k/3;t++)T[ib/3+t]=id;ib+=k;vb+=p.count;});
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(P,3));geo.setAttribute('normal',new THREE.BufferAttribute(N,3));if(U)geo.setAttribute('uv',new THREE.BufferAttribute(U,2));if(C)geo.setAttribute('color',new THREE.BufferAttribute(C,3));geo.setIndex(new THREE.BufferAttribute(I,1));geo.computeBoundingSphere();
+    const m=new THREE.Mesh(geo,mat);m.name=arr[0].userData.cat||arr[0].name;m.userData={cat:arr[0].userData.cat,tri:T,partes:arr.map(o=>o.name)};m.castShadow=m.receiveShadow=true;m.renderOrder=arr[0].renderOrder;root.add(m);
+    arr.forEach(o=>{o.parent.remove(o);o.geometry.dispose();});}
+}
 function cleanName(n){return (n||'').replace(/\s*[\[(]?\d{3,}[\])]?\s*$/,'').replace(/[_:]+\d+$/,'').trim()||'Sem nome';}
 function catRootOf(c){let r=c;for(let i=0;i<3;i++){const k=r.children.filter(x=>!x.isLight&&!x.isCamera);if(k.length===1&&k[0].children.length)r=k[0];else break;}return r;}
 function mount(content,file,name){try{if(MQ.on)setMaquete(false);}catch(_){}
@@ -383,6 +401,7 @@ function mount(content,file,name){try{if(MQ.on)setMaquete(false);}catch(_){}
     const ms=Array.isArray(o.material)?o.material:[o.material];
     ms.forEach(m=>{if(!m)return;if(m.isMeshPhongMaterial||m.isMeshLambertMaterial){const n=new THREE.MeshStandardMaterial({color:m.color,map:m.map||null,transparent:m.transparent,opacity:m.opacity,roughness:0.85,side:THREE.DoubleSide});if(n.map)n.map.colorSpace=THREE.SRGBColorSpace;o.material=Array.isArray(o.material)?o.material.map(x=>x===m?n:x):n;}});
   });
+  try{juntaModelo(content);}catch(e){console.warn('junta',e);}
   for(const m of (function*(){const a=[];content.traverse(o=>o.isMesh&&a.push(o));yield*a;})()){
     const c=m.userData.cat;if(!S.cats.has(c))S.cats.set(c,{meshes:[],on:true});S.cats.get(c).meshes.push(m);if(m.userData.hiddenDefault){m.visible=false;S.cats.get(c).on=false;}
   }
@@ -607,8 +626,8 @@ renderer.xr.addEventListener('sessionend',()=>{
 });
 // escolher arquivo estando no óculos: sai do VR, mostra um botão grande para abrir a lista de arquivos do Quest e depois volta ao VR
 function pickOverlay(on){let o=$('pickOv');if(!o){o=document.createElement('div');o.id='pickOv';o.style.cssText='position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:rgba(20,22,26,.92);font:600 30px Inter,sans-serif;color:#fff;text-align:center;padding:40px';
-  o.innerHTML='<div style="max-width:900px">Escolha o arquivo do modelo (IFC, FBX, OBJ, GLB, DAE, 3DS ou STL) salvo no Quest.</div><button id="pickBtn" style="font:700 40px Inter,sans-serif;padding:34px 70px;border:0;border-radius:24px;background:#f07c1e;color:#fff">Escolher arquivo</button><button id="pickVolta" style="font:600 30px Inter,sans-serif;padding:22px 50px;border:2px solid #fff;border-radius:20px;background:transparent;color:#fff">Voltar ao VR</button>';
-  document.body.appendChild(o);$('pickBtn').addEventListener('click',e=>{e.stopPropagation();$('file').click();});$('pickVolta').addEventListener('click',e=>{e.stopPropagation();pickOverlay(false);enterVR();});}
+  o.innerHTML='<div style="max-width:900px">Escolha o arquivo do modelo (IFC, FBX, OBJ, GLB, DAE, 3DS ou STL) salvo no Quest.</div><label id="pickBtn" for="file" style="display:inline-block;cursor:pointer;font:700 40px Inter,sans-serif;padding:34px 70px;border:0;border-radius:24px;background:#f07c1e;color:#fff">Escolher arquivo</label><div style="max-width:900px;font:400 24px Inter,sans-serif;opacity:.8">No Quest os arquivos ficam em Arquivos › Downloads. Para enviar do computador, ligue o óculos no cabo USB ou baixe o arquivo pelo navegador do Quest.</div><button id="pickVolta" style="font:600 30px Inter,sans-serif;padding:22px 50px;border:2px solid #fff;border-radius:20px;background:transparent;color:#fff">Voltar ao VR</button>';
+  document.body.appendChild(o);$('pickBtn').addEventListener('click',e=>e.stopPropagation());$('pickVolta').addEventListener('click',e=>{e.stopPropagation();pickOverlay(false);enterVR();});}
   o.style.display=on?'flex':'none';if(!on&&xrOK){$('vrHint').hidden=false;armTap();}}
 function pedirArquivo(){if(S.inXR&&xrSession){S.wantFile=true;xrSession.end().catch(()=>{S.wantFile=false;});}else $('file').click();}
 // controles
@@ -1160,15 +1179,15 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
    arvoreT(4.6,-14.2,5.8,21,mIpeA,1.15);arvoreT(-5.4,-12.8,5.2,22,mIpeR,1.15);
    palmeira(-3.9,-18.6,9,31,true);palmeira(2.9,-19.0,7.5,32,true);palmeira(9.6,-1.2,5.5,33,false);palmeira(10.6,-0.2,4.6,34,false);
    // mata fechada ao fundo: muitas copas em volta, numa única malha
-   {const rr=rnd(91),gs=[];for(let i=0;i<110;i++){const a=rr()*6.283,d=27+rr()*22,px=Math.cos(a)*d,pz=Math.sin(a)*d,h=8+rr()*8;const c0=V(px,h*0.7,pz);const pts=[];for(let k=0;k<3;k++)pts.push(V(px+(rr()-0.5)*3,h*(0.55+rr()*0.35),pz+(rr()-0.5)*3));cards(gs,c0,pts,4,h*0.18,h*0.42,rr,0.85);}
-    G.add(new THREE.Mesh(mergeG(gs),mMata));}
+   {const rr=rnd(91),set=[...Array(8)].map(()=>[]);for(let i=0;i<110;i++){const a=rr()*6.283,d=27+rr()*22,px=Math.cos(a)*d,pz=Math.sin(a)*d,h=8+rr()*8;const c0=V(px,h*0.7,pz);const pts=[];for(let k=0;k<3;k++)pts.push(V(px+(rr()-0.5)*3,h*(0.55+rr()*0.35),pz+(rr()-0.5)*3));cards(set[Math.floor(a/6.2832*8)%8],c0,pts,4,h*0.18,h*0.42,rr,0.85);}
+    set.forEach(gs=>{if(gs.length){const me=new THREE.Mesh(mergeG(gs),mMata);me.userData.noJunta=1;G.add(me);}});}
    // ---------- touceiras de grama 3D (uma só malha instanciada) e canteiros com plantas junto às vidraças
    {const rr=rnd(123),bl=cvTex(128,128,(x,w,h)=>{x.clearRect(0,0,w,h);for(let i=0;i<46;i++){const bx=10+R()*108,L=60+R()*66,cv=(R()-0.5)*40,g=R();x.strokeStyle=g<0.35?'#3c6a2a':g<0.8?'#5f9440':'#8fb85e';x.lineWidth=2+R()*2.5;x.beginPath();x.moveTo(bx,h);x.quadraticCurveTo(bx+cv*0.3,h-L*0.6,bx+cv,h-L);x.stroke();}});
     const tg=[];for(let k=0;k<3;k++){const g=new THREE.PlaneGeometry(0.34,0.15);g.translate(0,0.07,0);g.rotateY(k*Math.PI/3);const n=g.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);tg.push(g);}
-    const tufo=mergeG(tg),tm=new THREE.MeshStandardMaterial({map:bl,alphaTest:0.45,side:THREE.DoubleSide,roughness:0.9}),N=9000,im=new THREE.InstancedMesh(tufo,tm,N),mt=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),ps=new THREE.Vector3(),col=new THREE.Color();
+    const tufo=mergeG(tg),tm=new THREE.MeshStandardMaterial({map:bl,alphaTest:0.45,side:THREE.DoubleSide,roughness:0.9}),N=9000,qd8=new Map(),mt=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),ps=new THREE.Vector3(),col=new THREE.Color();
     let k=0;const livre=(x,z)=>{if(x<6.7&&z>-10.3)return false;const dx=(x-cx)/(RX*1.18),dz=(z-cz)/(RZ*1.18);if(dx*dx+dz*dz<1)return false;if(Math.abs(x-(cx+0.3))<1.7&&z<cz-RZ+0.4&&z>cz-RZ-1.6)return false;return true;};
-    while(k<N){const x=-14+rr()*32,z=-28+rr()*38;if(!livre(x,z))continue;const d=Math.hypot(x+0.3,z+4);if(rr()<Math.min(0.85,(d-6)/22))continue;const s=0.7+rr()*0.8;ps.set(x,-0.02,z);q.setFromAxisAngle(UP,rr()*6.28);sc.set(s,s*(0.7+rr()*0.5),s);mt.compose(ps,q,sc);im.setMatrixAt(k,mt);col.setRGB(0.8+rr()*0.3,0.85+rr()*0.25,0.75+rr()*0.25);im.setColorAt(k,col);k++;}
-    im.castShadow=false;G.add(im);
+    while(k<N){const x=-14+rr()*32,z=-28+rr()*38;if(!livre(x,z))continue;const d=Math.hypot(x+0.3,z+4);if(rr()<Math.min(0.85,(d-6)/22))continue;const s=0.7+rr()*0.8;ps.set(x,-0.02,z);q.setFromAxisAngle(UP,rr()*6.28);sc.set(s,s*(0.7+rr()*0.5),s);mt.compose(ps,q,sc);col.setRGB(0.8+rr()*0.3,0.85+rr()*0.25,0.75+rr()*0.25);const ck=Math.floor(x/8)+','+Math.floor(z/8);if(!qd8.has(ck))qd8.set(ck,[]);qd8.get(ck).push([mt.clone(),col.clone()]);k++;}
+    for(const l of qd8.values()){const m=new THREE.InstancedMesh(tufo,tm,l.length);l.forEach(([a,c],i)=>{m.setMatrixAt(i,a);m.setColorAt(i,c);});m.computeBoundingSphere();m.castShadow=false;G.add(m);}
     // canteiros: borda de pedra portuguesa clara, terra escura, arbustos baixos, folhagens de folha grande e flores
     const terra=M({color:'#3a2c20',roughness:1}),borda=M({color:'#d8d2c6',roughness:0.85});
     const canteiro=(x0,x1,z0,z1)=>{const add2=(g,m,x,y,z)=>{const e=new THREE.Mesh(g,m);e.position.set(x,y,z);G.add(e);};add2(new THREE.BoxGeometry(x1-x0,0.06,z1-z0),terra,(x0+x1)/2,0.0,(z0+z1)/2);
@@ -1201,7 +1220,7 @@ function buildShowroom(){const G=new THREE.Group(),R=rnd(11);
   {const junta=(gs,cor)=>{const P=[],N=[],U=[],C=[];for(const g0 of gs){const g=g0.index?g0.toNonIndexed():g0;const p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv,c=g.attributes.color;for(let i=0;i<p.count;i++){P.push(p.getX(i),p.getY(i),p.getZ(i));N.push(n.getX(i),n.getY(i),n.getZ(i));U.push(u?u.getX(i):0,u?u.getY(i):0);if(cor)C.push(c?c.getX(i):1,c?c.getY(i):1,c?c.getZ(i):1);}}
      const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(P,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));o.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));if(cor)o.setAttribute('color',new THREE.Float32BufferAttribute(C,3));o.computeBoundingSphere();return o;};
    G.updateMatrixWorld(true);const grupos=new Map();
-   G.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.renderOrder||Array.isArray(o.material)||o.material.transparent||!o.geometry.attributes.normal||o.userData.anima)return;const k=o.material.uuid;if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(o);});
+   G.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.renderOrder||Array.isArray(o.material)||o.material.transparent||!o.geometry.attributes.normal||o.userData.anima||o.userData.noJunta)return;if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();const bc=o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);const k=o.material.uuid+'|'+Math.floor(bc.x/10)+','+Math.floor(bc.z/10);if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(o);});
    for(const arr of grupos.values()){if(arr.length<2)continue;const mat=arr[0].material,cor=!!mat.vertexColors;const gs=arr.map(o=>{const g=o.geometry.clone();g.applyMatrix4(o.matrixWorld);return g;});
      const m=new THREE.Mesh(junta(gs,cor),mat);m.castShadow=arr.some(o=>o.castShadow);m.receiveShadow=arr.some(o=>o.receiveShadow);arr.forEach(o=>{o.parent.remove(o);o.geometry.dispose();});G.add(m);}
    // grupos que ficaram vazios saem da cena
@@ -1396,7 +1415,7 @@ function buildSample(){
   const std=(c,r,m=0,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:r,metalness:m},o));
   // texturas fotográficas (cor, relevo e rugosidade); tile = quantos metros uma repetição da imagem cobre
   const TL=new THREE.TextureLoader(),TX={};
-  const ptex=(n,k,srgb)=>{const key=n+k;if(TX[key])return TX[key];const t=TL.load(`https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/${n}/${n}_${k}_1k.jpg`,()=>dirty());t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return TX[key]=t;};
+  const ptex=(n,k,srgb)=>{const key=n+k;if(TX[key])return TX[key];const t=TL.load(`https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/${n}/${n}_${k}_1k.jpg`,tx=>{try{renderer.initTexture(tx);}catch(_){}dirty();});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return TX[key]=t;};
   const concT=cvTex(512,512,(x,w,h)=>{x.fillStyle='#e6e4e0';x.fillRect(0,0,w,h);for(let i=0;i<9000;i++){const g=200+Math.random()*50|0;x.fillStyle=`rgba(${g},${g-2},${g-6},0.35)`;x.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*2);}x.fillStyle='rgba(120,118,114,0.5)';x.fillRect(0,0,w,2);x.fillRect(0,0,2,h);},[1,1]);
   const concL=c=>{const m=new THREE.MeshStandardMaterial({map:concT,color:c,roughness:0.9});m.userData.tile=2;return m;};
   const pbr=(n,tile,tint='#ffffff',o={})=>{const m=new THREE.MeshStandardMaterial(Object.assign({map:ptex(n,'diff',true),normalMap:ptex(n,'nor_gl'),roughnessMap:ptex(n,'arm'),color:tint,roughness:1,metalness:0},o));m.userData.tile=tile;return m;};
