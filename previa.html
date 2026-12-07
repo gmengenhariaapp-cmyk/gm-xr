@@ -372,20 +372,25 @@ function clearModel(){
 }
 // desempenho: peças com a mesma categoria e o mesmo material viram uma única malha (a seleção continua por peça)
 function juntaModelo(root){
-  root.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(),grupos=new Map();
-  root.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||!o.material||o.userData.tri||o.userData.hiddenDefault||o.userData.anima||o.morphTargetInfluences)return;
-    const g=o.geometry;if(!g||!g.attributes.position||!g.attributes.normal||(g.groups&&g.groups.length>1))return;
-    const k=(o.userData.cat||'')+'|'+o.material.uuid;if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(o);});
-  const m4=new THREE.Matrix4(),nm=new THREE.Matrix3(),v=new THREE.Vector3();
-  for(const arr of grupos.values()){if(arr.length<2)continue;const mat=arr[0].material,uv=!!(mat.map||mat.normalMap||mat.roughnessMap||mat.alphaMap)&&arr.every(o=>o.geometry.attributes.uv),cor=!!mat.vertexColors&&arr.every(o=>o.geometry.attributes.color);
-    let nv=0,ni=0;for(const o of arr){const g=o.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count;}
-    const P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=uv?new Float32Array(nv*2):null,C=cor?new Float32Array(nv*3):null,I=nv>65535?new Uint32Array(ni):new Uint16Array(ni),T=new Int32Array(ni/3);
-    let vb=0,ib=0;arr.forEach((o,id)=>{const g=o.geometry,p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv,c=g.attributes.color;m4.multiplyMatrices(inv,o.matrixWorld);nm.getNormalMatrix(m4);
-      for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m4);P.set([v.x,v.y,v.z],(vb+i)*3);v.fromBufferAttribute(n,i).applyMatrix3(nm).normalize();N.set([v.x,v.y,v.z],(vb+i)*3);if(U)U.set([u.getX(i),u.getY(i)],(vb+i)*2);if(C)C.set([c.getX(i),c.getY(i),c.getZ(i)],(vb+i)*3);}
-      const ix=g.index;const k=ix?ix.count:p.count;for(let i=0;i<k;i++)I[ib+i]=vb+(ix?ix.getX(i):i);for(let t=0;t<k/3;t++)T[ib/3+t]=id;ib+=k;vb+=p.count;});
+  root.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(),grupos=new Map(),fora=new Set();
+  root.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.material||o.userData.tri||o.userData.hiddenDefault||o.userData.anima||o.morphTargetInfluences)return;
+    const g=o.geometry;if(!g||!g.attributes.position||!g.attributes.normal)return;const tot=g.index?g.index.count:g.attributes.position.count;
+    const partes=Array.isArray(o.material)?(g.groups.length?g.groups.map(q=>[o.material[q.materialIndex],q.start,Math.min(q.count,tot-q.start)]):null):[[o.material,0,tot]];if(!partes||partes.some(q=>!q[0]))return;
+    for(const [mat,st,ct] of partes){const k=(o.userData.cat||'')+'|'+mat.uuid;if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push([o,mat,st,ct]);}});
+  for(const arr of grupos.values())if(arr.length<2)arr.forEach(q=>fora.add(q[0]));
+  // uma peça com vários materiais só sai da cena se todas as suas partes forem juntadas
+  for(const [k,arr] of grupos)if(arr.some(q=>fora.has(q[0]))){const um=arr.filter(q=>!fora.has(q[0]));if(um.length!==arr.length){arr.forEach(q=>fora.add(q[0]));}}
+  let mudou=true;while(mudou){mudou=false;for(const arr of grupos.values())if(arr.some(q=>fora.has(q[0]))&&arr.some(q=>!fora.has(q[0]))){arr.forEach(q=>fora.add(q[0]));mudou=true;}}
+  const m4=new THREE.Matrix4(),nm=new THREE.Matrix3(),v=new THREE.Vector3(),ids=new Map(),usados=new Set();
+  for(const arr of grupos.values()){if(arr.some(q=>fora.has(q[0])))continue;const mat=arr[0][1],uv=!!(mat.map||mat.normalMap||mat.roughnessMap||mat.alphaMap||mat.aoMap)&&arr.every(q=>q[0].geometry.attributes.uv),cor=!!mat.vertexColors&&arr.every(q=>q[0].geometry.attributes.color);
+    let nv=0,ni=0;for(const q of arr){nv+=q[0].geometry.attributes.position.count;ni+=q[3];}
+    const P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=uv?new Float32Array(nv*2):null,C=cor?new Float32Array(nv*3):null,I=nv>65535?new Uint32Array(ni):new Uint16Array(ni),T=new Int32Array(ni/3|0);
+    let vb=0,ib=0;for(const [o,,st,ct] of arr){if(!ids.has(o))ids.set(o,ids.size);const id=ids.get(o);usados.add(o);const g=o.geometry,p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv,c=g.attributes.color;m4.multiplyMatrices(inv,o.matrixWorld);nm.getNormalMatrix(m4);
+      for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m4);P[(vb+i)*3]=v.x;P[(vb+i)*3+1]=v.y;P[(vb+i)*3+2]=v.z;v.fromBufferAttribute(n,i).applyMatrix3(nm).normalize();N[(vb+i)*3]=v.x;N[(vb+i)*3+1]=v.y;N[(vb+i)*3+2]=v.z;if(U){U[(vb+i)*2]=u.getX(i);U[(vb+i)*2+1]=u.getY(i);}if(C){C[(vb+i)*3]=c.getX(i);C[(vb+i)*3+1]=c.getY(i);C[(vb+i)*3+2]=c.getZ(i);}}
+      const ix=g.index;for(let i=0;i<ct;i++)I[ib+i]=vb+(ix?ix.getX(st+i):st+i);for(let t=0;t<ct/3;t++)T[ib/3+t]=id;ib+=ct;vb+=p.count;}
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(P,3));geo.setAttribute('normal',new THREE.BufferAttribute(N,3));if(U)geo.setAttribute('uv',new THREE.BufferAttribute(U,2));if(C)geo.setAttribute('color',new THREE.BufferAttribute(C,3));geo.setIndex(new THREE.BufferAttribute(I,1));geo.computeBoundingSphere();
-    const m=new THREE.Mesh(geo,mat);m.name=arr[0].userData.cat||arr[0].name;m.userData={cat:arr[0].userData.cat,tri:T,partes:arr.map(o=>o.name)};m.castShadow=m.receiveShadow=true;m.renderOrder=arr[0].renderOrder;root.add(m);
-    arr.forEach(o=>{o.parent.remove(o);o.geometry.dispose();});}
+    const o0=arr[0][0],m=new THREE.Mesh(geo,mat);m.name=o0.userData.cat||o0.name;m.userData={cat:o0.userData.cat,tri:T};m.castShadow=arr.some(q=>q[0].castShadow);m.receiveShadow=arr.some(q=>q[0].receiveShadow);m.renderOrder=o0.renderOrder;root.add(m);}
+  usados.forEach(o=>{o.parent&&o.parent.remove(o);});
 }
 function cleanName(n){return (n||'').replace(/\s*[\[(]?\d{3,}[\])]?\s*$/,'').replace(/[_:]+\d+$/,'').trim()||'Sem nome';}
 function catRootOf(c){let r=c;for(let i=0;i<3;i++){const k=r.children.filter(x=>!x.isLight&&!x.isCamera);if(k.length===1&&k[0].children.length)r=k[0];else break;}return r;}
@@ -1588,6 +1593,7 @@ if(new URLSearchParams(location.search).has('captura')){
 fetch('modelos/lista.json').then(r=>r.ok?r.json():null).then(list=>{if(!Array.isArray(list)||!list.length)return;S.lib=list;$('libWrap').style.display='';if(panel.mesh.visible)redraw(panel);
   $('lib').replaceChildren(...list.map(m=>{const f=typeof m==='string'?m:m.arquivo;const n=typeof m==='string'?m:(m.nome||m.arquivo);return el('button',{cls:'item',onclick:()=>openUrl(new URL('modelos/'+f,location.href).href)},[el('span',{cls:'t',text:n})]);}));}).catch(()=>{});
 // app instalável e uso offline
+if(/[?&]diag/.test(location.search))window.__gm={scene,renderer,uiScene,THREE,MQ,S};
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 }
 </script>
