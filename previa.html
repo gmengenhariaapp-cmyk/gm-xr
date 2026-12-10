@@ -1007,7 +1007,14 @@ const ASSETS={},assetMgr=new THREE.LoadingManager();
 assetMgr.setURLModifier(u=>u.replace(/\/Models\/gltf\/(\w+)\/([^/]+)\/textures\//,'/Models/jpg/$1/$2/'));
 const gltfL=new GLTFLoader(assetMgr);
 const PEND=[];
-function loadAsset(u){if(ASSETS[u])return ASSETS[u];const pr=ASSETS[u]=new Promise((ok,no)=>gltfL.load(u,g=>{g.scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;}});ok(g.scene);},undefined,no));PEND.push(pr.catch(()=>{}));return pr;}
+// os modelos decorativos (plantas, arbustos, livros, vasos) vêm com até 200 mil triângulos cada;
+// a simplificação mantém a forma (erro máximo de 1% do tamanho da peça) e corta ~85% dos triângulos
+let SIMP=null;
+function simplificador(){return SIMP||(SIMP=import('https://cdn.jsdelivr.net/npm/meshoptimizer@0.22.0/meshopt_simplifier.module.js').then(m=>m.MeshoptSimplifier.ready.then(()=>m.MeshoptSimplifier)).catch(()=>null));}
+async function aliviar(root){const MS=await simplificador();if(!MS)return;const feitos=new Set();
+  root.traverse(o=>{if(!o.isMesh||o.isInstancedMesh)return;const g=o.geometry;if(!g||!g.index||feitos.has(g))return;feitos.add(g);if(g.index.count/3<3000)return;const pa=g.attributes.position;if(!pa||pa.isInterleavedBufferAttribute)return;
+    try{const [ni]=MS.simplify(new Uint32Array(g.index.array),pa.array instanceof Float32Array?pa.array:new Float32Array(pa.array),3,Math.floor(g.index.count*0.15/3)*3,0.01,['LockBorder']);if(ni.length<g.index.count*0.9)g.setIndex(new THREE.BufferAttribute(ni,1));}catch(_){}});}
+function loadAsset(u){if(ASSETS[u])return ASSETS[u];const pr=ASSETS[u]=new Promise((ok,no)=>gltfL.load(u,g=>{g.scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;}});aliviar(g.scene).finally(()=>ok(g.scene));},undefined,no));PEND.push(pr.catch(()=>{}));return pr;}
 function placeAsset(G,u,x,z,ry,w,op={}){loadAsset(u).then(src=>{const o=src.clone(true);const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());const k=op.h?op.h/Math.max(sz.y,0.01):w?w/Math.max(sz.x,0.01):1;o.scale.setScalar(k);
   const bb2=new THREE.Box3().setFromObject(o),c=bb2.getCenter(new THREE.Vector3());const p=new THREE.Group();o.position.set(-c.x,-bb2.min.y,-c.z);p.add(o);p.position.set(x,op.y||0,z);p.rotation.y=ry;G.add(p);p.traverse(q=>{q.updateMatrix();q.matrixAutoUpdate=false;});
   if(MQ.on){renderer.shadowMap.needsUpdate=true;dirty();}}).catch(e=>console.warn('modelo',u,e));}
