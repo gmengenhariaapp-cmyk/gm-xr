@@ -335,11 +335,41 @@ async function parseIFC(buf){
   S.ifcId=id;return root;
 }
 const ext=n=>(n.split('.').pop()||'').toLowerCase();
+// ---------- barra de carregamento sobre a mesa: o projeto só aparece quando está 100% pronto
+const CAR={m:null,cv:null,tx:null,nome:'',p:0,etapa:''},CARREG={n:0,total:0,feitos:0};
+{const dm=THREE.DefaultLoadingManager;dm.onStart=(u,l,t)=>{CARREG.total=t;CARREG.feitos=l;CARREG.n=t-l;};dm.onProgress=(u,l,t)=>{CARREG.total=t;CARREG.feitos=l;CARREG.n=t-l;};dm.onLoad=()=>{CARREG.n=0;};}
+function carregando(nome){fimCarga();const cv=document.createElement('canvas');cv.width=1024;cv.height=300;const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.182),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,toneMapped:false,fog:false}));m.renderOrder=20;m.frustumCulled=false;
+  Object.assign(CAR,{m,cv,tx,nome,p:0,etapa:'Lendo o arquivo'});scene.add(m);posCarga();desenhaCarga();}
+function posCarga(){const m=CAR.m;if(!m)return;
+  if(MQ.on&&MQ.room&&MQ.room.visible){m.position.copy(MQ.room.localToWorld(new THREE.Vector3(0,TH+0.14,0.05)));m.rotation.set(-0.6,MQ.yaw||0,0,'YXZ');}
+  else{camera.updateMatrixWorld();const q=camera.getWorldQuaternion(new THREE.Quaternion());m.position.copy(new THREE.Vector3(0,-0.12,-0.9).applyMatrix4(camera.matrixWorld));m.quaternion.copy(q);}
+  m.updateMatrixWorld(true);}
+function desenhaCarga(){const x=CAR.cv.getContext('2d'),W=1024,H=300;x.clearRect(0,0,W,H);rr(x,0,0,W,H,40,'rgba(18,35,63,0.95)');
+  x.textAlign='left';x.fillStyle='#f07c1e';x.font='700 46px Inter,sans-serif';x.fillText('Carregando projeto',50,74);
+  x.fillStyle='#fff';x.font='600 34px Inter,sans-serif';x.fillText(CAR.nome.length>44?CAR.nome.slice(0,42)+'…':CAR.nome,50,124);
+  rr(x,50,158,W-100,40,20,'rgba(255,255,255,0.16)');if(CAR.p>0)rr(x,50,158,Math.max(40,(W-100)*CAR.p),40,20,'#f07c1e');
+  x.fillStyle='#c9d4e3';x.font='400 30px Inter,sans-serif';x.fillText(CAR.etapa,50,252);x.textAlign='right';x.fillStyle='#fff';x.font='700 38px Inter,sans-serif';x.fillText(Math.round(CAR.p*100)+'%',W-50,254);CAR.tx.needsUpdate=true;}
+function progCarga(p,etapa){if(!CAR.m)return;CAR.p=Math.max(CAR.p,Math.min(1,p));if(etapa)CAR.etapa=etapa;desenhaCarga();}
+function fimCarga(){if(!CAR.m)return;scene.remove(CAR.m);CAR.m.geometry.dispose();CAR.m.material.dispose();CAR.tx.dispose();CAR.m=null;}
+// espera as texturas do arquivo e desenha cada peça uma vez fora da tela (sem travar depois), com o projeto ainda escondido
+async function prontoModelo(){const c=S.content;if(!c)return;
+  const t0=performance.now();while(CARREG.n>0&&performance.now()-t0<30000){progCarga(0.7+0.1*(CARREG.feitos/Math.max(1,CARREG.total)),'Carregando texturas');await quadro();}
+  progCarga(0.8,'Preparando para o óculos');await quadro();
+  const ms=[];c.traverse(o=>{if(o.isMesh)ms.push(o);});const vis=ms.map(o=>o.visible),cul=ms.map(o=>o.frustumCulled);ms.forEach(o=>o.frustumCulled=false);
+  const rt=new THREE.WebGLRenderTarget(64,64),passo=Math.max(1,Math.ceil(ms.length/24)),fg0=scene.fog;
+  for(let i=0;i<ms.length;i+=passo){ms.forEach((o,k)=>o.visible=k>=i&&k<i+passo&&vis[k]);c.visible=true;
+    const xe=renderer.xr.enabled,prt=renderer.getRenderTarget();renderer.xr.enabled=false;renderer.setRenderTarget(rt);try{renderer.render(scene,camera);}catch(_){}renderer.setRenderTarget(prt);renderer.xr.enabled=xe;c.visible=false;
+    progCarga(0.8+0.2*Math.min(1,(i+passo)/ms.length),'Preparando para o óculos');await quadro();}
+  ms.forEach((o,k)=>{o.visible=vis[k];o.frustumCulled=cul[k];});rt.dispose();renderer.shadowMap.needsUpdate=true;
+  progCarga(1,'Pronto');await quadro();c.visible=true;dirty();fimCarga();}
 async function openBuffer(name,buf){
   const e=ext(name);
   if(['rvt','rfa','rte','rft'].includes(e)){status('Arquivos .'+e+' são fechados da Autodesk. No Revit, use Arquivo › Exportar › IFC (ou FBX) e abra o arquivo exportado aqui.',true,12000);return;}
   if(e==='skp'){status('Arquivos .skp são fechados da Trimble e não podem ser lidos direto. No SketchUp Pro use Arquivo › Exportar › Modelo 3D e escolha COLLADA (.dae), FBX, OBJ ou 3DS; no SketchUp web (gratuito) exporte em STL. Depois abra o arquivo exportado aqui.',true,15000);return;}
+  if(!CAR.m)carregando(name);
   try{
+    progCarga(0.3,'Processando a geometria');await quadro();await quadro();
     let content;
     if(e==='ifc')content=await parseIFC(buf);
     else if(e==='dae'){const {ColladaLoader}=await import('three/addons/loaders/ColladaLoader.js');content=new ColladaLoader().parse(new TextDecoder().decode(buf),'').scene;}
@@ -350,24 +380,29 @@ async function openBuffer(name,buf){
     else if(e==='obj')content=new OBJLoader().parse(new TextDecoder().decode(buf));
     else{status('Formato não suportado: .'+e,true);return;}
     if(e!=='ifc'&&S.ifcId!=null){try{S.ifcApi.CloseModel(S.ifcId)}catch(_){}S.ifcId=null;}
-    mount(content,name,name.replace(/\.[^.]+$/,''));setLobby(false);goRoom();
-  }catch(err){console.error(err);status('Não foi possível abrir: '+(err.message||err),true,12000);}
+    progCarga(0.6,'Montando o modelo');await quadro();
+    mount(content,name,name.replace(/\.[^.]+$/,''));S.content.visible=false;setLobby(false);goRoom();renderer.shadowMap.needsUpdate=true;posCarga();progCarga(0.7,'Carregando texturas');await quadro();
+    await prontoModelo();status('Modelo carregado: '+S.cats.size+' categorias.');if(S.inXR)hud('Modelo: '+S.name);
+  }catch(err){console.error(err);fimCarga();if(S.content)S.content.visible=true;status('Não foi possível abrir: '+(err.message||err),true,12000);if(S.inXR)hud('Não foi possível abrir o arquivo');}
 }
-async function openFile(f){if(!f)return;status('Lendo '+f.name+' ('+fmt(f.size/1048576,1)+' MB)…',false,0);await new Promise(r=>setTimeout(r,50));return openBuffer(f.name,await f.arrayBuffer());}
+async function openFile(f){if(!f)return;status('Lendo '+f.name+' ('+fmt(f.size/1048576,1)+' MB)…',false,0);carregando(f.name);await quadro();
+  let buf;try{buf=await new Promise((ok,no)=>{const r=new FileReader();r.onprogress=e=>{if(e.lengthComputable)progCarga(e.loaded/e.total*0.25,'Lendo o arquivo');};r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsArrayBuffer(f);});}
+  catch(err){fimCarga();status('Não foi possível ler o arquivo.',true,8000);return;}
+  progCarga(0.25,'Lendo o arquivo');return openBuffer(f.name,buf);}
 async function openUrl(u){
   if(!u)return;const hist=store.get('gmxr:urls',[]);store.set('gmxr:urls',[u,...hist.filter(x=>x!==u)].slice(0,8));
-  try{status('Baixando modelo…',false,0);const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);
+  try{status('Baixando modelo…',false,0);carregando(decodeURIComponent(u.split('?')[0].split('/').pop()||'modelo'));const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);
     const len=+r.headers.get('content-length')||0;const rd=r.body.getReader();const parts=[];let got=0;
-    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;status('Baixando… '+fmt(got/1048576,1)+' MB'+(len?' de '+fmt(len/1048576,1):''),false,0);}
+    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;status('Baixando… '+fmt(got/1048576,1)+' MB'+(len?' de '+fmt(len/1048576,1):''),false,0);if(len)progCarga(got/len*0.25,'Baixando o arquivo');}
     const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length;}
     openBuffer(decodeURIComponent(u.split('?')[0].split('/').pop()||'modelo'),buf.buffer);
-  }catch(err){status('Não foi possível baixar: '+err.message+'. Na prévia do Claude links externos são bloqueados; use o app hospedado.',true,12000);}
+  }catch(err){fimCarga();status('Não foi possível baixar: '+err.message+'. Na prévia do Claude links externos são bloqueados; use o app hospedado.',true,12000);}
 }
 
 // ---------- montagem do modelo
 function clearModel(){
   clearHL();clearMeasures();for(const i of S.issues)i.obj&&fx.remove(i.obj);
-  if(S.content){modelRoot.remove(S.content);S.content.traverse(o=>{if(o.isMesh){o.geometry.boundsTree&&o.geometry.disposeBoundsTree&&o.geometry.disposeBoundsTree();o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());}});}
+  if(S.content){modelRoot.remove(S.content);S.content.traverse(o=>{if(o.isMesh){o.geometry.boundsTree&&o.geometry.disposeBoundsTree&&o.geometry.disposeBoundsTree();o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){const v=m[k];if(v&&v.isTexture)v.dispose();}m.dispose();});}});}
   S.content=null;S.cats.clear();
 }
 // desempenho: peças com a mesma categoria e o mesmo material viram uma única malha (a seleção continua por peça)
@@ -660,7 +695,7 @@ let hudMsg='';
 function hud(msg){if(msg!=null)hudMsg=msg;const x=hudCanvas.getContext('2d');x.clearRect(0,0,640,320);x.fillStyle='#12233fee';if(x.roundRect){x.beginPath();x.roundRect(0,0,640,320,28);x.fill();}else x.fillRect(0,0,640,320);
   x.fillStyle='#f07c1e';x.font='700 40px Inter, sans-serif';x.fillText('GM XR',28,56);x.fillStyle='#fff';x.font='600 40px Inter, sans-serif';x.fillText('Modo: '+VR_MODES[S.vrMode],190,56);
   x.font='400 28px Inter, sans-serif';x.fillStyle='#c9d4e3';['Grip: barra de ferramentas · Gatilho dir.: ação','Gatilho esq.: teleporte · A: forros · B: sol','X: limpar medidas · Y: barra'].forEach((t,i)=>x.fillText(t,28,110+i*38));
-  x.fillStyle='#fff';x.font='600 30px Inter, sans-serif';wrap(x,hudMsg,28,240,584,36);hudTex.needsUpdate=true;}
+  x.fillStyle='#fff';x.font='600 30px Inter, sans-serif';wrap(x,hudMsg,28,240,584,36);if(S.perf){x.fillStyle='#9fb3c8';x.font='400 22px Inter, sans-serif';x.fillText(S.perf,28,308);}hudTex.needsUpdate=true;}
 function wrap(x,t,X,Y,W,L){const w=String(t||'').split(' ');let line='',y=Y;for(const s of w){const tt=line?line+' '+s:s;if(x.measureText(tt).width>W&&line){x.fillText(line,X,y);line=s;y+=L;if(y>Y+L)break;}else line=tt;}x.fillText(line,X,y);}
 const tmpM=new THREE.Matrix4(),o3=new THREE.Vector3(),d3=new THREE.Vector3();
 function ctrlRay(c){tmpM.identity().extractRotation(c.matrixWorld);o3.setFromMatrixPosition(c.matrixWorld);d3.set(0,0,-1).applyMatrix4(tmpM);return cast(o3.clone(),d3.clone(),60);}
@@ -668,7 +703,7 @@ function ctrlRole(c){return c.userData.hand==='left'?'Teleporte':VR_MODES[S.vrMo
 function xrAction(c){
   const h=c.userData.hit;reticle.visible=false;if(!h)return;const role=ctrlRole(c);
   if(role==='Teleporte'){const n=h.face?h.face.normal.clone().transformDirection(h.object.matrixWorld):new THREE.Vector3(0,1,0);if(n.y<0.6){hud('Aponte para o piso para se teletransportar');return;}
-    const hp=camera.getWorldPosition(new THREE.Vector3());rig.position.x+=h.point.x-hp.x;rig.position.z+=h.point.z-hp.z;rig.position.y=h.point.y;}
+    const hp=camera.getWorldPosition(new THREE.Vector3());const tp=h.point.clone();if(!MQ.on){const o=new THREE.Vector3();for(let k=0;k<8;k++){const a=k*Math.PI/4,d=new THREE.Vector3(Math.cos(a),0,Math.sin(a));o.set(tp.x,tp.y+1.0,tp.z);const hw=cast(o,d,0.45);if(hw&&hw.distance<0.45)tp.addScaledVector(d,-(0.45-hw.distance));}}rig.position.x+=tp.x-hp.x;rig.position.z+=tp.z-hp.z;rig.position.y=h.point.y;}
   else if(role==='Medir')hud(measureAt(h.point));
   else if(role==='Apontar'){const i=createIssue(h.point);hud('Apontamento '+i.n+' criado. Edite os detalhes no PC.');}
   else if(role==='Info'){const cat=selectHit(h);hud(cat?'Elemento: '+cat+' · veja propriedades no painel do PC':'Nada selecionado');if(cat&&S.ifcId!=null){const m=h.object;if(m.userData.tri){const eid=m.userData.tri[h.faceIndex];ifcProps(eid).then(r=>{const nm=r.find(x=>x[0]==='Nome'),tp=r.find(x=>x[0]==='Tipo (família)');hud(cat+' · '+(nm?nm[1]:'')+(tp?' · '+tp[1]:''));});}}}
@@ -699,7 +734,7 @@ function xrInput(dt){
     const pb=xrPrev[h]||[];gp.buttons.forEach((b,i)=>{if(b.pressed&&!pb[i])onXRButton(h,i);});xrPrev[h]=gp.buttons.map(b=>b.pressed);
   }
   {const k=1-Math.exp(-dt*6);XM.v+=(tv-XM.v)*k;XM.w+=(tw-XM.w)*k;
-   if(Math.abs(XM.v)>0.003){const f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));f.y=0;f.normalize();rig.position.addScaledVector(f,XM.v*dt);
+   if(Math.abs(XM.v)>0.003){const f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));f.y=0;f.normalize();let bate=false;if(!MQ.on){const hp0=camera.getWorldPosition(new THREE.Vector3());const hb=cast(new THREE.Vector3(hp0.x,rig.position.y+1.0,hp0.z),f.clone().multiplyScalar(Math.sign(XM.v)),0.35+Math.abs(XM.v*dt));if(hb)bate=true;}if(!bate)rig.position.addScaledVector(f,XM.v*dt);else XM.v=0;
      const hp=camera.getWorldPosition(new THREE.Vector3());const g=stepFloor(rig.position.y,hp.x,hp.z);if(g!=null)rig.position.y+=(g-rig.position.y)*Math.min(1,dt*10);}
    if(Math.abs(XM.w)>0.002){const a=XM.w*dt;const hp=camera.getWorldPosition(new THREE.Vector3());rig.position.sub(hp).applyAxisAngle(up,a).add(hp);rig.rotateY(a);}}
   xrUI();
@@ -1207,7 +1242,7 @@ async function buildShowroom(){performance.mark('r0');const G=new THREE.Group(),
     const tufo=mergeG(tg),tm=new THREE.MeshStandardMaterial({map:bl,alphaTest:0.45,side:THREE.DoubleSide,roughness:0.9}),N=9000,qd8=new Map(),mt=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),ps=new THREE.Vector3(),col=new THREE.Color();
     let k=0;const livre=(x,z)=>{if(x<6.7&&z>-10.3)return false;const dx=(x-cx)/(RX*1.18),dz=(z-cz)/(RZ*1.18);if(dx*dx+dz*dz<1)return false;if(Math.abs(x-(cx+0.3))<1.7&&z<cz-RZ+0.4&&z>cz-RZ-1.6)return false;return true;};
     while(k<N){const x=-14+rr()*32,z=-28+rr()*38;if(!livre(x,z))continue;const d=Math.hypot(x+0.3,z+4);if(rr()<Math.min(0.85,(d-6)/22))continue;const s=0.7+rr()*0.8;ps.set(x,-0.02,z);q.setFromAxisAngle(UP,rr()*6.28);sc.set(s,s*(0.7+rr()*0.5),s);mt.compose(ps,q,sc);col.setRGB(0.8+rr()*0.3,0.85+rr()*0.25,0.75+rr()*0.25);const ck=Math.floor(x/8)+','+Math.floor(z/8);if(!qd8.has(ck))qd8.set(ck,[]);qd8.get(ck).push([mt.clone(),col.clone()]);k++;}
-    for(const l of qd8.values()){const m=new THREE.InstancedMesh(tufo,tm,l.length);l.forEach(([a,c],i)=>{m.setMatrixAt(i,a);m.setColorAt(i,c);});m.computeBoundingSphere();m.castShadow=false;G.add(m);}
+    for(const l of qd8.values()){const m=new THREE.InstancedMesh(tufo,tm,l.length);l.forEach(([a,c],i)=>{m.setMatrixAt(i,a);m.setColorAt(i,c);});m.computeBoundingSphere();m.castShadow=false;m.userData.capim=1;G.add(m);}
     // canteiros: borda de pedra portuguesa clara, terra escura, arbustos baixos, folhagens de folha grande e flores
     const terra=M({color:'#3a2c20',roughness:1}),borda=M({color:'#d8d2c6',roughness:0.85});
     const canteiro=(x0,x1,z0,z1)=>{const add2=(g,m,x,y,z)=>{const e=new THREE.Mesh(g,m);e.position.set(x,y,z);G.add(e);};add2(new THREE.BoxGeometry(x1-x0,0.06,z1-z0),terra,(x0+x1)/2,0.0,(z0+z1)/2);
@@ -1424,7 +1459,15 @@ const clock=new THREE.Clock();
 function maqKeepInside(){const b=MQ.room&&MQ.room.userData.box;if(!b)return;const cl=(v,a,c)=>Math.min(c,Math.max(a,v));
   if(S.inXR){camera.getWorldPosition(_p);const l=MQ.room.worldToLocal(_p.clone()),c=l.clone();c.x=cl(c.x,b.x0,b.x1);c.z=cl(c.z,b.z0,b.z1);if(c.distanceToSquared(l)>1e-8){const w=MQ.room.localToWorld(c);rig.position.x+=w.x-_p.x;rig.position.z+=w.z-_p.z;}return;}
   const l=MQ.room.worldToLocal(camera.position.clone()),c=l.clone();c.x=cl(c.x,b.x0,b.x1);c.y=cl(c.y,b.y0,b.y1);c.z=cl(c.z,b.z0,b.z1);if(c.distanceToSquared(l)>1e-8)camera.position.copy(MQ.room.localToWorld(c));}
-renderer.setAnimationLoop(()=>{{const t=performance.now();S.ft=t-(S.ftP||t);S.ftP=t;}
+const PERF={n:0,perd:0,trav:0,t0:performance.now(),raio:18,quadras:null,ult:0};
+function perfTick(){const ft=S.ft||0;PERF.n++;if(ft>20)PERF.perd++;if(ft>120)PERF.trav++;const t=performance.now();
+  if(MQ.on&&MQ.room&&renderer.xr.isPresenting&&t-PERF.ult>250){PERF.ult=t;if(!PERF.quadras){PERF.quadras=[];MQ.room.traverse(o=>{if(o.userData.capim)PERF.quadras.push(o);});}
+    camera.getWorldPosition(_p);const v=new THREE.Vector3();for(const q of PERF.quadras){if(!q.boundingSphere)q.computeBoundingSphere();v.copy(q.boundingSphere.center);q.localToWorld(v);q.visible=v.distanceTo(_p)<PERF.raio;}}
+  if(t-PERF.t0>2000){const fps=Math.round(PERF.n*1000/(t-PERF.t0)),pc=PERF.perd/Math.max(1,PERF.n);
+    if(renderer.xr.isPresenting&&pc>0.2&&PERF.raio>8)PERF.raio-=3;
+    S.perf=fps+' quadros/s · '+Math.round(pc*100)+'% atrasados · travadas: '+PERF.trav;if(S.inXR)try{hud();}catch(_){}
+    PERF.n=0;PERF.perd=0;PERF.t0=t;}}
+renderer.setAnimationLoop(()=>{{const t=performance.now();S.ft=t-(S.ftP||t);S.ftP=t;}perfTick();
   if(MQ.pa)mqPanelTick();
   if(MQ.on&&MQ.room&&MQ.room.userData.tick)MQ.room.userData.tick();
   const dt=Math.min(0.05,clock.getDelta());
@@ -1631,7 +1674,7 @@ if(new URLSearchParams(location.search).has('captura')){
 fetch('modelos/lista.json').then(r=>r.ok?r.json():null).then(list=>{if(!Array.isArray(list)||!list.length)return;S.lib=list;$('libWrap').style.display='';if(panel.mesh.visible)redraw(panel);
   $('lib').replaceChildren(...list.map(m=>{const f=typeof m==='string'?m:m.arquivo;const n=typeof m==='string'?m:(m.nome||m.arquivo);return el('button',{cls:'item',onclick:()=>openUrl(new URL('modelos/'+f,location.href).href)},[el('span',{cls:'t',text:n})]);}));}).catch(()=>{});
 // app instalável e uso offline
-if(/[?&]diag/.test(location.search))window.__gm={scene,renderer,uiScene,THREE,MQ,S};
+if(/[?&]diag/.test(location.search))window.__gm={scene,renderer,uiScene,THREE,MQ,S,carregando,progCarga,fimCarga,camera};
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 }
 </script>
