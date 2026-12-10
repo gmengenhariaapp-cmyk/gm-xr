@@ -268,7 +268,8 @@ const cutPlane=new THREE.Plane(new THREE.Vector3(0,-1,0),1.2);
 // ---------- BVH (opcional, acelera seleção e teleporte)
 let BVH=null;
 import('https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js').then(m=>{BVH=m;THREE.Mesh.prototype.raycast=m.acceleratedRaycast;THREE.BufferGeometry.prototype.computeBoundsTree=m.computeBoundsTree;buildBVH();}).catch(()=>{});
-function buildBVH(){if(!BVH||!S.content)return;S.content.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh&&o.geometry&&!o.geometry.boundsTree){try{o.geometry.computeBoundsTree();}catch(e){}}});}
+function buildBVH(){if(!BVH||!S.content)return;const c=S.content,fila=[];c.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh&&o.geometry&&!o.geometry.boundsTree)fila.push(o);});
+  const passo=()=>{if(S.content!==c)return;const t=performance.now();while(fila.length&&performance.now()-t<8){const o=fila.shift();try{o.geometry.computeBoundsTree();}catch(e){}}if(fila.length)setTimeout(passo,0);};passo();}
 
 // ---------- utilidades
 function status(msg,err=false,ms=4000){const s=$('status');s.textContent=msg;s.className='status on'+(err?' err':'');clearTimeout(status.t);if(ms)status.t=setTimeout(()=>s.className='status',ms);}
@@ -305,6 +306,36 @@ async function ifcEngine(){
   }
   throw new Error('O leitor IFC não funciona na prévia ao lado do chat do Claude. Abra o arquivo no app do Quest ou no endereço gmengenhariaapp-cmyk.github.io/gm-xr.');
 }
+// ---------- leitor IFC em segundo plano (Web Worker): o óculos continua desenhando enquanto o arquivo é processado
+const IFC_SRC="let api=null,tn={},mid=null;const val=x=>x==null?'':(typeof x==='object'&&'value' in x)?x.value:x;\n"+
+"async function ini(){for(const v of ['0.0.66','0.0.57']){try{importScripts('https://cdn.jsdelivr.net/npm/web-ifc@'+v+'/web-ifc-api-iife.js');const a=new WebIFC.IfcAPI();a.SetWasmPath('https://cdn.jsdelivr.net/npm/web-ifc@'+v+'/',true);await a.Init();for(const k in WebIFC){if(/^IFC[A-Z0-9]/.test(k)&&typeof WebIFC[k]==='number')tn[WebIFC[k]]=k;}api=a;return;}catch(e){}}throw new Error('leitor IFC indisponível');}\n"+
+"onmessage=async e=>{const d=e.data;try{if(!api)await ini();\n"+
+" if(d.cmd==='abrir'){if(mid!=null){try{api.CloseModel(mid)}catch(_){}}const id=api.OpenModel(new Uint8Array(d.buf),{COORDINATE_TO_ORIGIN:true});mid=id;const B=new Map();let n=0;\n"+
+"  api.StreamAllMeshes(id,fm=>{const eid=fm.expressID;let t='IFCELEMENT';try{t=tn[api.GetLineType(id,eid)]||t}catch(_){}if(t==='IFCOPENINGELEMENT')return;const g=fm.geometries;\n"+
+"   for(let i=0;i<g.size();i++){const pg=g.get(i),geo=api.GetGeometry(id,pg.geometryExpressID);const vd=api.GetVertexArray(geo.GetVertexData(),geo.GetVertexDataSize()),ix=api.GetIndexArray(geo.GetIndexData(),geo.GetIndexDataSize());\n"+
+"    const c=[pg.color.x,pg.color.y,pg.color.z,pg.color.w],key=t+'|'+c.map(q=>q.toFixed(2)).join(',');let b=B.get(key);if(!b){b={t,c,pos:[],nor:[],idx:[],tri:[]};B.set(key,b);}\n"+
+"    const m=pg.flatTransformation,base=b.pos.length/3;\n"+
+"    for(let k=0;k<vd.length;k+=6){const x=vd[k],y=vd[k+1],z=vd[k+2];b.pos.push(m[0]*x+m[4]*y+m[8]*z+m[12],m[1]*x+m[5]*y+m[9]*z+m[13],m[2]*x+m[6]*y+m[10]*z+m[14]);const nx=vd[k+3],ny=vd[k+4],nz=vd[k+5];const a=m[0]*nx+m[4]*ny+m[8]*nz,bb=m[1]*nx+m[5]*ny+m[9]*nz,cc=m[2]*nx+m[6]*ny+m[10]*nz,l=Math.hypot(a,bb,cc)||1;b.nor.push(a/l,bb/l,cc/l);}\n"+
+"    for(let k=0;k<ix.length;k+=3){b.idx.push(base+ix[k],base+ix[k+1],base+ix[k+2]);b.tri.push(eid);}\n"+
+"    if(geo.delete)geo.delete();}\n"+
+"   if(++n%300===0)postMessage({prog:n});});\n"+
+"  const out=[],tr=[];for(const b of B.values()){const o={t:b.t,c:b.c,pos:new Float32Array(b.pos),nor:new Float32Array(b.nor),idx:new Uint32Array(b.idx),tri:new Int32Array(b.tri)};out.push(o);tr.push(o.pos.buffer,o.nor.buffer,o.idx.buffer,o.tri.buffer);}\n"+
+"  postMessage({ok:true,res:out,n,rid:d.rid},tr);}\n"+
+" else if(d.cmd==='props'){const id=mid,eid=d.eid,o=[];try{const L=api.GetLine(id,eid,false);o.push(['Tipo IFC',tn[api.GetLineType(id,eid)]||''],['Nome',val(L.Name)],['Tipo (família)',val(L.ObjectType)],['Tag / ID Revit',val(L.Tag)],['GlobalId',val(L.GlobalId)]);}catch(_){}\n"+
+"  try{const ps=await api.properties.getPropertySets(id,eid,true);for(const p of ps){const pn=val(p.Name);for(const pr of (p.HasProperties||[])){const v=val(pr.NominalValue);if(v!==''&&v!=null)o.push([pn+' · '+val(pr.Name),v]);}for(const q of (p.Quantities||[])){const v=val(q.LengthValue??q.AreaValue??q.VolumeValue??q.CountValue??q.WeightValue);if(v!=='')o.push([pn+' · '+val(q.Name),v]);}}}catch(_){}\n"+
+"  postMessage({ok:true,props:o,rid:d.rid});}}\n"+
+" catch(err){postMessage({ok:false,err:String(err&&err.message||err),rid:d.rid});}};";
+let IFCW=null,ifcRid=0;const IFCQ=new Map();
+function ifcWorker(){if(IFCW)return IFCW;const w=new Worker(URL.createObjectURL(new Blob([IFC_SRC],{type:'text/javascript'})));
+  w.onmessage=e=>{const d=e.data;if(d.prog!=null){progCarga(0.3+0.28*(1-Math.exp(-d.prog/3000)),'Processando a geometria ('+d.prog+' peças)');return;}const r=IFCQ.get(d.rid);if(r){IFCQ.delete(d.rid);d.ok?r.ok(d):r.no(new Error(d.err));}};
+  w.onerror=()=>{for(const r of IFCQ.values())r.no(new Error('falha no leitor IFC'));IFCQ.clear();IFCW=null;};return IFCW=w;}
+function ifcPedir(msg,tr){return new Promise((ok,no)=>{const rid=++ifcRid;IFCQ.set(rid,{ok,no});msg.rid=rid;ifcWorker().postMessage(msg,tr||[]);});}
+async function parseIFCw(buf){status('Processando geometria IFC…',false,0);
+  const d=await ifcPedir({cmd:'abrir',buf},[buf]);progCarga(0.58,'Montando o modelo');
+  const root=new THREE.Group();root.name='IFC';
+  for(const b of d.res){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(b.pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(b.nor,3));geo.setIndex(new THREE.BufferAttribute(b.idx,1));geo.computeBoundingSphere();
+    const mesh=new THREE.Mesh(geo,ifcMat(b.t,b.c));mesh.userData={cat:catOfIfc(b.t),ifcType:b.t,tri:b.tri};if(b.t==='IFCSPACE')mesh.userData.hiddenDefault=true;root.add(mesh);}
+  if(S.ifcApi&&S.ifcId!=null&&S.ifcId>=0){try{S.ifcApi.CloseModel(S.ifcId)}catch(_){}}S.ifcId=-1;S.ifcW=true;return root;}
 async function parseIFC(buf){
   status('Iniciando leitor IFC…',false,0);const api=await ifcEngine();
   if(S.ifcId!=null){try{api.CloseModel(S.ifcId)}catch(e){}S.ifcId=null;}
@@ -371,7 +402,7 @@ async function openBuffer(name,buf){
   try{
     progCarga(0.3,'Processando a geometria');await quadro();await quadro();
     let content;
-    if(e==='ifc')content=await parseIFC(buf);
+    if(e==='ifc'){let w=null;try{w=ifcWorker();}catch(_){}content=w?await parseIFCw(buf):(S.ifcW=false,await parseIFC(buf));}
     else if(e==='dae'){const {ColladaLoader}=await import('three/addons/loaders/ColladaLoader.js');content=new ColladaLoader().parse(new TextDecoder().decode(buf),'').scene;}
     else if(e==='3ds'){const {TDSLoader}=await import('three/addons/loaders/TDSLoader.js');content=new THREE.Group();const t3=new TDSLoader().parse(buf,'');t3.rotation.x=-Math.PI/2;content.add(t3);}
     else if(e==='stl'){const {STLLoader}=await import('three/addons/loaders/STLLoader.js');const g=new STLLoader().parse(buf);g.computeVertexNormals();content=new THREE.Group();content.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:'#d9d6d0',roughness:0.8})));content.rotation.x=-Math.PI/2;}
@@ -379,7 +410,7 @@ async function openBuffer(name,buf){
     else if(e==='fbx')content=new FBXLoader().parse(buf,'');
     else if(e==='obj')content=new OBJLoader().parse(new TextDecoder().decode(buf));
     else{status('Formato não suportado: .'+e,true);return;}
-    if(e!=='ifc'&&S.ifcId!=null){try{S.ifcApi.CloseModel(S.ifcId)}catch(_){}S.ifcId=null;}
+    if(e!=='ifc'&&S.ifcId!=null){try{if(S.ifcId>=0)S.ifcApi.CloseModel(S.ifcId)}catch(_){}S.ifcId=null;S.ifcW=false;}
     progCarga(0.6,'Montando o modelo');await quadro();
     mount(content,name,name.replace(/\.[^.]+$/,''));S.content.visible=false;setLobby(false);goRoom();renderer.shadowMap.needsUpdate=true;posCarga();progCarga(0.7,'Carregando texturas');await quadro();
     await prontoModelo();status('Modelo carregado: '+S.cats.size+' categorias.');if(S.inXR)hud('Modelo: '+S.name);
@@ -516,6 +547,7 @@ function selectHit(hit){
 }
 const val=x=>x==null?'':(typeof x==='object'&&'value' in x)?x.value:x;
 async function ifcProps(eid){
+  if(S.ifcW){try{const d=await ifcPedir({cmd:'props',eid});return d.props.map(([a,b])=>[a,typeof b==='number'?fmt(b,3):String(b)]).filter(r=>r[1]!==''&&r[1]!=null).slice(0,80);}catch(_){return [];}}
   const api=S.ifcApi,id=S.ifcId;const out=[];
   try{const L=api.GetLine(id,eid,false);out.push(['Tipo IFC',S.typeName[api.GetLineType(id,eid)]||''],['Nome',val(L.Name)],['Tipo (família)',val(L.ObjectType)],['Tag / ID Revit',val(L.Tag)],['GlobalId',val(L.GlobalId)]);}catch(e){}
   try{const ps=await api.properties.getPropertySets(id,eid,true);
@@ -1467,7 +1499,7 @@ function perfTick(){const ft=S.ft||0;PERF.n++;if(ft>20)PERF.perd++;if(ft>120)PER
     if(renderer.xr.isPresenting&&pc>0.2&&PERF.raio>8)PERF.raio-=3;
     S.perf=fps+' quadros/s · '+Math.round(pc*100)+'% atrasados · travadas: '+PERF.trav;if(S.inXR)try{hud();}catch(_){}
     PERF.n=0;PERF.perd=0;PERF.t0=t;}}
-renderer.setAnimationLoop(()=>{{const t=performance.now();S.ft=t-(S.ftP||t);S.ftP=t;}perfTick();
+renderer.setAnimationLoop(()=>{{const t=performance.now();S.ft=t-(S.ftP||t);S.ftP=t;}perfTick();if(CAR.m)posCarga();
   if(MQ.pa)mqPanelTick();
   if(MQ.on&&MQ.room&&MQ.room.userData.tick)MQ.room.userData.tick();
   const dt=Math.min(0.05,clock.getDelta());
