@@ -227,7 +227,7 @@ const view=$('view');
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.8;
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=(/OculusBrowser|Quest|Pacific/i.test(navigator.userAgent))?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 renderer.xr.enabled=true;
 view.prepend(renderer.domElement);
 const dirty=()=>{renderer.shadowMap.needsUpdate=true};
@@ -318,7 +318,7 @@ const IFC_SRC="let api=null,tn={},mid=null;const val=x=>x==null?'':(typeof x==='
 "    for(let k=0;k<vd.length;k+=6){const x=vd[k],y=vd[k+1],z=vd[k+2];b.pos.push(m[0]*x+m[4]*y+m[8]*z+m[12],m[1]*x+m[5]*y+m[9]*z+m[13],m[2]*x+m[6]*y+m[10]*z+m[14]);const nx=vd[k+3],ny=vd[k+4],nz=vd[k+5];const a=m[0]*nx+m[4]*ny+m[8]*nz,bb=m[1]*nx+m[5]*ny+m[9]*nz,cc=m[2]*nx+m[6]*ny+m[10]*nz,l=Math.hypot(a,bb,cc)||1;b.nor.push(a/l,bb/l,cc/l);}\n"+
 "    for(let k=0;k<ix.length;k+=3){b.idx.push(base+ix[k],base+ix[k+1],base+ix[k+2]);b.tri.push(eid);}\n"+
 "    if(geo.delete)geo.delete();}\n"+
-"   if(++n%300===0)postMessage({prog:n});});\n"+
+"   if(++n%100===0)postMessage({prog:n});});\n"+
 "  const out=[],tr=[];for(const b of B.values()){const o={t:b.t,c:b.c,pos:new Float32Array(b.pos),nor:new Float32Array(b.nor),idx:new Uint32Array(b.idx),tri:new Int32Array(b.tri)};out.push(o);tr.push(o.pos.buffer,o.nor.buffer,o.idx.buffer,o.tri.buffer);}\n"+
 "  postMessage({ok:true,res:out,n,rid:d.rid},tr);}\n"+
 " else if(d.cmd==='props'){const id=mid,eid=d.eid,o=[];try{const L=api.GetLine(id,eid,false);o.push(['Tipo IFC',tn[api.GetLineType(id,eid)]||''],['Nome',val(L.Name)],['Tipo (família)',val(L.ObjectType)],['Tag / ID Revit',val(L.Tag)],['GlobalId',val(L.GlobalId)]);}catch(_){}\n"+
@@ -668,13 +668,13 @@ async function enterVR(){
   if(xrBusy||xrSession)return false;
   xrBusy=true;
   try{
-    if(!renderer.xr.isPresenting){renderer.xr.setFramebufferScaleFactor(S.quality==='alta'?1.1:0.85);}
+    if(!renderer.xr.isPresenting){renderer.xr.setFramebufferScaleFactor(S.quality==='alta'?1.0:0.8);}
     let s=null;if(window.__xrEarly){s=await window.__xrEarly;window.__xrEarly=null;if(s&&s.__ended)s=null;}
     if(!s)s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
     xrSession=s;s.addEventListener('end',()=>{xrSession=null;});
     try{renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);}
     catch(e1){try{renderer.xr.setReferenceSpaceType('local');await renderer.xr.setSession(s);}catch(e2){try{await s.end();}catch(_){}throw e2;}}
-    try{renderer.xr.setFoveation(S.quality==='alta'?0.5:1);}catch(_){}
+    try{renderer.xr.setFoveation(1);}catch(_){}
     $('vrHint').hidden=true;return true;
   }catch(e){console.warn('VR',e);return false;}
   finally{xrBusy=false;}
@@ -1491,13 +1491,15 @@ const clock=new THREE.Clock();
 function maqKeepInside(){const b=MQ.room&&MQ.room.userData.box;if(!b)return;const cl=(v,a,c)=>Math.min(c,Math.max(a,v));
   if(S.inXR){camera.getWorldPosition(_p);const l=MQ.room.worldToLocal(_p.clone()),c=l.clone();c.x=cl(c.x,b.x0,b.x1);c.z=cl(c.z,b.z0,b.z1);if(c.distanceToSquared(l)>1e-8){const w=MQ.room.localToWorld(c);rig.position.x+=w.x-_p.x;rig.position.z+=w.z-_p.z;}return;}
   const l=MQ.room.worldToLocal(camera.position.clone()),c=l.clone();c.x=cl(c.x,b.x0,b.x1);c.y=cl(c.y,b.y0,b.y1);c.z=cl(c.z,b.z0,b.z1);if(c.distanceToSquared(l)>1e-8)camera.position.copy(MQ.room.localToWorld(c));}
+renderer.info.autoReset=false;
 const PERF={n:0,perd:0,trav:0,t0:performance.now(),raio:18,quadras:null,ult:0};
-function perfTick(){const ft=S.ft||0;PERF.n++;if(ft>20)PERF.perd++;if(ft>120)PERF.trav++;const t=performance.now();
+function perfTick(){const ft=S.ft||0;PERF.n++;PERF.tri=Math.max(PERF.tri||0,renderer.info.render.triangles);renderer.info.reset();if(ft>20)PERF.perd++;if(ft>120)PERF.trav++;const t=performance.now();
   if(MQ.on&&MQ.room&&renderer.xr.isPresenting&&t-PERF.ult>250){PERF.ult=t;if(!PERF.quadras){PERF.quadras=[];MQ.room.traverse(o=>{if(o.userData.capim)PERF.quadras.push(o);});}
     camera.getWorldPosition(_p);const v=new THREE.Vector3();for(const q of PERF.quadras){if(!q.boundingSphere)q.computeBoundingSphere();v.copy(q.boundingSphere.center);q.localToWorld(v);q.visible=v.distanceTo(_p)<PERF.raio;}}
   if(t-PERF.t0>2000){const fps=Math.round(PERF.n*1000/(t-PERF.t0)),pc=PERF.perd/Math.max(1,PERF.n);
-    if(renderer.xr.isPresenting&&pc>0.2&&PERF.raio>8)PERF.raio-=3;
-    S.perf=fps+' quadros/s · '+Math.round(pc*100)+'% atrasados · travadas: '+PERF.trav;if(S.inXR)try{hud();}catch(_){}
+    if(renderer.xr.isPresenting&&pc>0.2){if(PERF.raio>8)PERF.raio-=3;else{PERF.ruim=(PERF.ruim||0)+1;
+      if(PERF.ruim>=2&&renderer.shadowMap.enabled&&!PERF.semSombra){PERF.semSombra=1;renderer.shadowMap.enabled=false;scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true);});if(S.quality!=='leve'){S.quality='leve';store.set('gmxr:q','leve');}}}}
+    S.perf=fps+' quadros/s · '+Math.round(pc*100)+'% atrasados · travadas: '+PERF.trav+' · '+Math.round((PERF.tri||0)/1000)+' mil triângulos'+(PERF.semSombra?' · modo leve':'');PERF.tri=0;if(S.inXR)try{hud();}catch(_){}
     PERF.n=0;PERF.perd=0;PERF.t0=t;}}
 renderer.setAnimationLoop(()=>{{const t=performance.now();S.ft=t-(S.ftP||t);S.ftP=t;}perfTick();if(CAR.m)posCarga();
   if(MQ.pa)mqPanelTick();
