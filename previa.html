@@ -8,7 +8,7 @@
 <script>
 // Abre a sessão de realidade virtual logo que a página carrega: no app do Quest, tocar no ícone do app já vale como gesto,
 // mas só por alguns instantes; por isso o pedido sai aqui, antes de carregar o motor 3D.
-(function(){try{if(!navigator.xr||!navigator.xr.requestSession)return;
+(function(){try{if(/[?&]teste/.test(location.search)||!navigator.xr||!navigator.xr.requestSession)return;
   window.__xrEarly=navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']})
     .then(function(s){s.addEventListener('end',function(){s.__ended=true;});return s;})
     .catch(function(e){window.__xrEarlyErr=String(e&&e.message||e);return null;});}catch(e){}})();
@@ -202,6 +202,7 @@ setTimeout(()=>{if(!window.__gmReady){const m=document.getElementById('loadMsg')
 </script>
 <script type="module">
 {
+if(/[?&]teste/.test(location.search)){try{const m=await import('https://cdn.jsdelivr.net/npm/iwer@2.2.1/build/iwer.module.min.js');const d=new m.XRDevice(m.metaQuest3);d.installRuntime();window.__xrd=d;}catch(e){window.__iwerErr=String(e);}}
 const THREE = await import('three');
 const {OrbitControls} = await import('three/addons/controls/OrbitControls.js');
 const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js');
@@ -268,8 +269,8 @@ const cutPlane=new THREE.Plane(new THREE.Vector3(0,-1,0),1.2);
 // ---------- BVH (opcional, acelera seleção e teleporte)
 let BVH=null;
 import('https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js').then(m=>{BVH=m;THREE.Mesh.prototype.raycast=m.acceleratedRaycast;THREE.BufferGeometry.prototype.computeBoundsTree=m.computeBoundsTree;buildBVH();}).catch(()=>{});
-function buildBVH(){if(!BVH||!S.content)return;const c=S.content,fila=[];c.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh&&o.geometry&&!o.geometry.boundsTree)fila.push(o);});
-  const passo=()=>{if(S.content!==c)return;const t=performance.now();while(fila.length&&performance.now()-t<8){const o=fila.shift();try{o.geometry.computeBoundsTree();}catch(e){}}if(fila.length)setTimeout(passo,0);};passo();}
+function buildBVH(){return S.bvhP=new Promise(fim=>{if(!BVH||!S.content)return fim();const c=S.content,fila=[];c.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh&&o.geometry&&!o.geometry.boundsTree)fila.push(o);});
+  const passo=()=>{if(S.content!==c)return;const t=performance.now();while(fila.length&&performance.now()-t<8){const o=fila.shift();try{o.geometry.computeBoundsTree();}catch(e){}}if(fila.length)setTimeout(passo,0);else fim();};passo();});}
 
 // ---------- utilidades
 function status(msg,err=false,ms=4000){const s=$('status');s.textContent=msg;s.className='status on'+(err?' err':'');clearTimeout(status.t);if(ms)status.t=setTimeout(()=>s.className='status',ms);}
@@ -412,7 +413,7 @@ async function openBuffer(name,buf){
     else{status('Formato não suportado: .'+e,true);return;}
     if(e!=='ifc'&&S.ifcId!=null){try{if(S.ifcId>=0)S.ifcApi.CloseModel(S.ifcId)}catch(_){}S.ifcId=null;S.ifcW=false;}
     progCarga(0.6,'Montando o modelo');await quadro();
-    mount(content,name,name.replace(/\.[^.]+$/,''));S.content.visible=false;if(UI.lobby)setLobby(false);goRoom();renderer.shadowMap.needsUpdate=true;posCarga();progCarga(0.7,'Carregando texturas');await quadro();
+    mount(content,name,name.replace(/\.[^.]+$/,''));S.content.visible=false;progCarga(0.64,'Preparando seleção e pavimentos');await Promise.race([S.bvhP||Promise.resolve(),new Promise(r=>setTimeout(r,60000))]);progCarga(0.68,'Posicionando na mesa');await quadro();if(UI.lobby)setLobby(false);goRoom();renderer.shadowMap.needsUpdate=true;posCarga();progCarga(0.7,'Carregando texturas');await quadro();
     await prontoModelo();status('Modelo carregado: '+S.cats.size+' categorias.');if(S.inXR)hud('Modelo: '+S.name);
   }catch(err){console.error(err);fimCarga();if(S.content)S.content.visible=true;status('Não foi possível abrir: '+(err.message||err),true,12000);if(S.inXR)hud('Não foi possível abrir o arquivo');}
 }
@@ -1716,7 +1717,7 @@ if(new URLSearchParams(location.search).has('captura')){
 fetch('modelos/lista.json').then(r=>r.ok?r.json():null).then(list=>{if(!Array.isArray(list)||!list.length)return;S.lib=list;$('libWrap').style.display='';if(panel.mesh.visible)redraw(panel);
   $('lib').replaceChildren(...list.map(m=>{const f=typeof m==='string'?m:m.arquivo;const n=typeof m==='string'?m:(m.nome||m.arquivo);return el('button',{cls:'item',onclick:()=>openUrl(new URL('modelos/'+f,location.href).href)},[el('span',{cls:'t',text:n})]);}));}).catch(()=>{});
 // app instalável e uso offline
-if(/[?&]diag/.test(location.search))window.__gm={scene,renderer,uiScene,THREE,MQ,S,carregando,progCarga,fimCarga,camera};
+if(/[?&]diag/.test(location.search))window.__gm={scene,renderer,uiScene,THREE,MQ,S,carregando,progCarga,fimCarga,camera,rig,enterVR,openUrl,setMaquete,goRoom,UI,PERF:()=>PERF};
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 }
 </script>
