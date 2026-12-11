@@ -412,7 +412,7 @@ async function openBuffer(name,buf){
     else{status('Formato não suportado: .'+e,true);return;}
     if(e!=='ifc'&&S.ifcId!=null){try{if(S.ifcId>=0)S.ifcApi.CloseModel(S.ifcId)}catch(_){}S.ifcId=null;S.ifcW=false;}
     progCarga(0.6,'Montando o modelo');await quadro();
-    mount(content,name,name.replace(/\.[^.]+$/,''));S.content.visible=false;setLobby(false);goRoom();renderer.shadowMap.needsUpdate=true;posCarga();progCarga(0.7,'Carregando texturas');await quadro();
+    mount(content,name,name.replace(/\.[^.]+$/,''));S.content.visible=false;if(UI.lobby)setLobby(false);goRoom();renderer.shadowMap.needsUpdate=true;posCarga();progCarga(0.7,'Carregando texturas');await quadro();
     await prontoModelo();status('Modelo carregado: '+S.cats.size+' categorias.');if(S.inXR)hud('Modelo: '+S.name);
   }catch(err){console.error(err);fimCarga();if(S.content)S.content.visible=true;status('Não foi possível abrir: '+(err.message||err),true,12000);if(S.inXR)hud('Não foi possível abrir o arquivo');}
 }
@@ -460,7 +460,7 @@ function juntaModelo(root){
 }
 function cleanName(n){return (n||'').replace(/\s*[\[(]?\d{3,}[\])]?\s*$/,'').replace(/[_:]+\d+$/,'').trim()||'Sem nome';}
 function catRootOf(c){let r=c;for(let i=0;i<3;i++){const k=r.children.filter(x=>!x.isLight&&!x.isCamera);if(k.length===1&&k[0].children.length)r=k[0];else break;}return r;}
-function mount(content,file,name){try{if(MQ.on)setMaquete(false);}catch(_){}
+function mount(content,file,name){try{if(MQ.on&&S.inXR&&MQ.room)MQ.keep={base:MQ.base.clone(),yaw:MQ.yaw,fl:MQ.fl,rig:rig.position.clone(),rr:rig.rotation.y};if(MQ.on)setMaquete(false);}catch(_){}
   clearModel();
   S.content=content;S.key=file;S.name=name;modelRoot.add(content);
   const cr=catRootOf(content);const names=new Set();
@@ -1015,7 +1015,7 @@ async function aliviar(root){const MS=await simplificador();if(!MS)return;const 
   root.traverse(o=>{if(!o.isMesh||o.isInstancedMesh)return;const g=o.geometry;if(!g||!g.index||feitos.has(g))return;feitos.add(g);if(g.index.count/3<3000)return;const pa=g.attributes.position;if(!pa||pa.isInterleavedBufferAttribute)return;
     try{const [ni]=MS.simplify(new Uint32Array(g.index.array),pa.array instanceof Float32Array?pa.array:new Float32Array(pa.array),3,Math.floor(g.index.count*0.15/3)*3,0.01,['LockBorder']);if(ni.length<g.index.count*0.9)g.setIndex(new THREE.BufferAttribute(ni,1));}catch(_){}});}
 function loadAsset(u){if(ASSETS[u])return ASSETS[u];const pr=ASSETS[u]=new Promise((ok,no)=>gltfL.load(u,g=>{g.scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;}});aliviar(g.scene).finally(()=>ok(g.scene));},undefined,no));PEND.push(pr.catch(()=>{}));return pr;}
-function placeAsset(G,u,x,z,ry,w,op={}){loadAsset(u).then(src=>{const o=src.clone(true);const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());const k=op.h?op.h/Math.max(sz.y,0.01):w?w/Math.max(sz.x,0.01):1;o.scale.setScalar(k);
+function placeAsset(G,u,x,z,ry,w,op={}){loadAsset(u).then(src=>{const o=src.clone(true);const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());let k=op.h?op.h/Math.max(sz.y,0.01):w?w/Math.max(sz.x,0.01):1;if(op.prof&&sz.z*k>op.prof)k=op.prof/Math.max(sz.z,0.01);o.scale.setScalar(k);
   const bb2=new THREE.Box3().setFromObject(o),c=bb2.getCenter(new THREE.Vector3());const p=new THREE.Group();o.position.set(-c.x,-bb2.min.y,-c.z);p.add(o);p.position.set(x,op.y||0,z);p.rotation.y=ry;G.add(p);p.traverse(q=>{q.updateMatrix();q.matrixAutoUpdate=false;});
   if(MQ.on){renderer.shadowMap.needsUpdate=true;dirty();}}).catch(e=>console.warn('modelo',u,e));}
 async function buildShowroom(){performance.mark('r0');const G=new THREE.Group(),R=rnd(11);
@@ -1145,7 +1145,7 @@ async function buildShowroom(){performance.mark('r0');const G=new THREE.Group(),
   estante(-7.15,-1.25,6,[[0,1],[0,3],[2,0],[2,2],[4,1],[4,3],[0,0],[4,2]],[[0,2],[2,3],[4,0]]);
   // segunda estante, de livros, na parede branca à frente da primeira
   {const lv=[];for(let b=0;b<4;b++)for(let l=0;l<4;l++)if(!((b+l)%3===2))lv.push([b,l,1]);estante(0.3,4.3,4,lv,[[0,2],[1,0],[2,3],[3,1]].filter(([b,l])=>(b+l)%3===2));}
-  {const L=[0.135,0.641,1.147,1.653],xs=-6.05,SZ={'-1.6':-5.675,'0.3':-3.708,'2.2':-1.742};
+  {const L=[0.135,0.641,1.147,1.653],xs=-6.27,SZ={'-1.6':-5.675,'0.3':-3.708,'2.2':-1.742};
    [[-1.6,3,-0.27,'ceramic_vase_01',{h:0.3}],[-1.6,3,0.2,'book_encyclopedia_set_01',{w:0.42}],
     [-1.6,2,-0.25,'standing_picture_frame_01',{h:0.25},0.15],[-1.6,2,0.25,'potted_plant_04',{h:0.3}],
     [-1.6,1,-0.22,'wooden_bowl_01',{w:0.32}],[-1.6,1,0.27,'brass_vase_01',{h:0.36}],
@@ -1158,7 +1158,7 @@ async function buildShowroom(){performance.mark('r0');const G=new THREE.Group(),
     [2.2,2,-0.22,'horse_statue_01',{h:0.25},0.6],[2.2,2,0.27,'ceramic_vase_04',{h:0.28}],
     [2.2,1,-0.15,'book_encyclopedia_set_01',{w:0.42}],[2.2,1,0.33,'potted_plant_04',{h:0.26}],
     [2.2,0,0,'brass_pot_01',{h:0.28}]
-   ].forEach(([sx,lv,dx,n,op,ry=0])=>placeAsset(G,PH(n),xs+0.02,SZ[String(sx)]-dx,ry+Math.PI/2,op.w||0,{h:op.h,y:L[lv]}));}
+   ].forEach(([sx,lv,dx,n,op,ry=0])=>placeAsset(G,PH(n),xs,SZ[String(sx)]-dx,ry+Math.PI/2,op.w||0,{h:op.h,y:L[lv],prof:0.34}));}
   await quadro();
   // ---------- móveis minimalistas sob medida: linho off-white e cinza, madeira clara, metal preto
   {const linho=M({map:fabricT('#ebe7e0'),roughness:0.96}),cinza=M({map:fabricT('#a9a6a1'),roughness:0.96}),grafite=M({map:fabricT('#6f6c68'),roughness:0.96}),
@@ -1384,7 +1384,8 @@ function setMaquete(on){if(on===MQ.on)return;
   if(on&&!MQ.room){prepararSala().then(()=>{if(!MQ.on)setMaquete(true);});return;}
   if(on){if(UI.lobby)setLobby(false);MQ.on=true;MQ.levels=detectLevels();MQ.lv=null;MQ.rot=0;
     const sz=S.bbox.getSize(new THREE.Vector3());MQ.k=0.95/Math.max(sz.x,sz.z,0.5);camera.getWorldPosition(_p);
-    const fl=S.inXR?rig.position.y:0;let yaw=0;if(S.inXR){_e.setFromQuaternion(camera.getWorldQuaternion(_q),'YXZ');yaw=_e.y;MQ.base.set(_p.x-Math.sin(yaw)*1.05,fl+TH+LAWN_T,_p.z-Math.cos(yaw)*1.05);MQ.fl=fl;}else MQ.base.set(0,TH+LAWN_T,0);
+    let fl=S.inXR?rig.position.y:0;let yaw=0;if(S.inXR){_e.setFromQuaternion(camera.getWorldQuaternion(_q),'YXZ');yaw=_e.y;MQ.base.set(_p.x-Math.sin(yaw)*1.05,fl+TH+LAWN_T,_p.z-Math.cos(yaw)*1.05);MQ.fl=fl;}else MQ.base.set(0,TH+LAWN_T,0);
+    if(S.inXR&&MQ.keep){const k=MQ.keep;MQ.keep=null;MQ.base.copy(k.base);yaw=k.yaw;fl=k.fl;MQ.fl=fl;rig.position.copy(k.rig);rig.rotation.set(0,k.rr,0);}
     if(!MQ.room.parent)scene.add(MQ.room);MQ.room.visible=true;MQ.room.position.set(MQ.base.x,fl,MQ.base.z);MQ.room.rotation.set(0,yaw,0);MQ.yaw=yaw;MQ.room.updateMatrixWorld(true);
     dockOnTable(true);dockTable.position.copy(MQ.room.localToWorld(new THREE.Vector3(0,TH+0.0045,MQ.slot)));dockTable.rotation.set(0,yaw,0);dockTable.updateMatrixWorld(true);
     if(MQ.ped)MQ.ped.visible=false;lobbyFloor.visible=lobbySky.visible=false;sky.visible=ground.visible=false;scene.fog=null;scene.background=new THREE.Color('#bcd2e6');reticle.visible=false;clearHL();
